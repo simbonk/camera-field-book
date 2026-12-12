@@ -16,7 +16,7 @@ const ISOS = [25, 50, 64, 100, 125, 160, 200, 400, 800, 1600, 3200];
 const APERTURES = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
 const SPEEDS = [1, 1 / 2, 1 / 4, 1 / 8, 1 / 15, 1 / 30, 1 / 60, 1 / 125, 1 / 250, 1 / 500, 1 / 1000, 1 / 2000, 1 / 4000, 1 / 8000];
 
-const ev = { scene: 15, iso: 100, ap: 16, solve: 'shutter', speed: 1 / 125, camera: null };
+const ev = { scene: 15, iso: 100, ap: 16, t: 1 / 125, driver: 'ap', camera: null };
 
 export function renderTools(root, ctx = {}) {
   let closeOverlay = null;
@@ -52,7 +52,11 @@ export function renderTools(root, ctx = {}) {
     const calcHost = $('#ev-calc', root);
     if (mode === 'meter') {
       measured = null;
-      stopMeter = mountMeter(head, SCENES, (v) => { measured = v; calc(calcHost, mode); });
+      stopMeter = mountMeter(head, SCENES, (v) => {
+        const first = measured == null;
+        measured = v; calc(calcHost, mode);
+        if (first) calcHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
     } else {
       const drawPresets = () => {
         head.innerHTML = `
@@ -71,74 +75,91 @@ export function renderTools(root, ctx = {}) {
     calc(calcHost, mode);
   };
 
+  // Linked exposure dials: ISO, aperture and shutter always multiply out to the reading.
+  // Moving the aperture makes the shutter the solved value, and moving the shutter makes the aperture the solved one; ISO re-solves whichever is solved.
   const calc = (host, mode) => {
     const ev100 = mode === 'meter' ? measured : ev.scene;
-    const solveSeg = `
-      <div class="seg" style="margin-top:12px">
-        <button data-solve="shutter" aria-pressed="${ev.solve === 'shutter'}">Solve shutter</button>
-        <button data-solve="aperture" aria-pressed="${ev.solve === 'aperture'}">Solve aperture</button>
-      </div>`;
     if (ev100 == null) {
-      host.innerHTML = `${solveSeg}<p class="muted small" style="text-align:center">Take a reading to see the matching settings.</p>`;
-      $$('[data-solve]', host).forEach((b) => b.addEventListener('click', () => { ev.solve = b.dataset.solve; ev.camera = null; calc(host, mode); }));
+      host.innerHTML = '<p class="muted small" style="text-align:center;margin-top:14px">Upload a photo or choose the light to see the settings.</p>';
       return;
     }
-    const evIso = ev100 + Math.log2(ev.iso / 100);
-    let solved; let solvedLabel;
-    if (ev.solve === 'shutter') {
-      const t = (ev.ap * ev.ap) / Math.pow(2, evIso);
-      solved = t; solvedLabel = formatSpeed(t);
-    } else {
-      const N = Math.sqrt(ev.speed * Math.pow(2, evIso));
-      solved = N; solvedLabel = `f/${N < 10 ? N.toFixed(1) : N.toFixed(0)}`;
-    }
-    const nearest = ev.solve === 'shutter'
-      ? SPEEDS.reduce((a, b) => (Math.abs(Math.log2(b / solved)) < Math.abs(Math.log2(a / solved)) ? b : a))
-      : APERTURES.reduce((a, b) => (Math.abs(Math.log2(b / solved)) < Math.abs(Math.log2(a / solved)) ? b : a));
-    const outOfRange = ev.solve === 'shutter' ? (solved > 1.5 || solved < 1 / 8000) : (solved < 1.2 || solved > 32);
-    let diff = null;
-    if (ev.camera != null) {
-      diff = ev.solve === 'shutter' ? Math.log2(ev.camera / solved) : 2 * Math.log2(solved / ev.camera);
-    }
-    const stepper = (key, fmt) => `
-      <div class="stepper">
-        <button data-step="${key}" data-dir="-1" aria-label="Decrease">−</button>
-        <div class="val"><div class="label">${key === 'iso' ? 'Film ISO' : key === 'ap' ? 'Aperture' : 'Shutter'}</div><div class="v">${fmt}</div></div>
-        <button data-step="${key}" data-dir="1" aria-label="Increase">+</button>
+    const nearestIdx = (list, v) => list.reduce((bi, x, i) => (Math.abs(Math.log2(x / v)) < Math.abs(Math.log2(list[bi] / v)) ? i : bi), 0);
+    const apLabel = (N) => `f/${N < 10 ? (Math.round(N * 10) / 10).toString() : Math.round(N)}`;
+    const evAt = () => ev100 + Math.log2(ev.iso / 100);
+    // exact values, kept continuous; the slider shows the nearest marked stop
+    const solve = () => {
+      const E = Math.pow(2, evAt());
+      if (ev.driver === 'ap') ev.t = (ev.ap * ev.ap) / E;
+      else ev.ap = Math.sqrt(ev.t * E);
+    };
+    solve();
+
+    const dial = (key, label, list, fmt, idx) => `
+      <div class="dial" data-dial="${key}">
+        <div class="dial-head"><span class="label">${label}</span><span class="dial-tag"></span><b class="dial-v num"></b></div>
+        <input type="range" min="0" max="${list.length - 1}" step="1" value="${idx}" data-k="${key}" aria-label="${label}">
+        <div class="dial-scale">${list.map((v, i) => `<span style="left:${(i / (list.length - 1)) * 100}%">${i % (list.length > 10 ? 2 : 1) === 0 ? fmt(v) : ''}</span>`).join('')}</div>
       </div>`;
 
     host.innerHTML = `
-      <div class="ev-big compact" style="margin-top:14px">
-        <div class="label">${mode === 'meter' ? 'Suggested' : 'Expected'} ${ev.solve === 'shutter' ? 'shutter' : 'aperture'}</div>
-        <div class="v">${solvedLabel}</div>
-        <div class="muted small num">nearest marked: ${ev.solve === 'shutter' ? formatSpeed(nearest) : `f/${nearest}`} · EV ${evIso.toFixed(1)} at ISO ${ev.iso}</div>
-        ${outOfRange ? '<div class="small" style="color:var(--amber);margin-top:6px">Outside the usual range. Change the aperture, shutter or ISO.</div>' : ''}
-      </div>
-      ${solveSeg}
-      <div class="stack" style="margin-top:12px">
-        ${stepper('iso', ev.iso)}
-        ${ev.solve === 'shutter' ? stepper('ap', `f/${ev.ap}`) : stepper('speed', formatSpeed(ev.speed))}
+      <div class="panel stack" style="margin-top:14px">
+        <div class="setting-row">
+          <div><div class="label">ISO</div><div class="sv num" id="o-iso"></div></div>
+          <div><div class="label">Aperture</div><div class="sv num" id="o-ap"></div></div>
+          <div><div class="label">Shutter</div><div class="sv num" id="o-t"></div></div>
+        </div>
+        <div class="muted small num" id="o-note" style="text-align:center"></div>
+        ${dial('iso', 'Film ISO', ISOS, (v) => v, ISOS.indexOf(ev.iso))}
+        ${dial('ap', 'Aperture', APERTURES, (v) => v, nearestIdx(APERTURES, ev.ap))}
+        ${dial('t', 'Shutter', SPEEDS, (v) => formatSpeed(v).replace('1/', ''), nearestIdx(SPEEDS, ev.t))}
+        <p class="muted small" style="margin:0">Slide any one and the others follow, so every combination shown is the same exposure. The value marked <b>set by meter</b> is the one being worked out.</p>
       </div>
       <div class="panel section">
-        <span class="label">The camera's meter suggests</span>
-        <select class="input" data-act="camera" style="margin-top:8px">
+        <span class="label">Compare with the camera</span>
+        <p class="muted small" style="margin:6px 0 8px">Set the camera to the ISO and aperture above, and pick the shutter speed its meter asks for.</p>
+        <select class="input" data-act="camera">
           <option value="">Not compared</option>
-          ${(ev.solve === 'shutter' ? SPEEDS.map((v) => [v, formatSpeed(v)]) : APERTURES.map((v) => [v, `f/${v}`]))
-            .map(([v, l]) => `<option value="${v}" ${ev.camera === v ? 'selected' : ''}>${l}</option>`).join('')}
+          ${SPEEDS.map((v) => `<option value="${v}" ${ev.camera === v ? 'selected' : ''}>${formatSpeed(v)}</option>`).join('')}
         </select>
-        ${diff != null ? `<div class="status-big ${Math.abs(diff) <= 1 ? '' : 'live'}" style="margin-top:10px">${Math.abs(diff) <= 0.4 ? 'Meter agrees' : `${diff > 0 ? 'Over' : 'Under'} by ${Math.abs(diff).toFixed(1)} EV`}</div>
-        <p class="muted small" style="text-align:center">${Math.abs(diff) <= 1 ? 'Within ±1 stop: the meter is sane.' : 'More than a stop out: suspect the meter, battery voltage or resistor ring.'}</p>` : ''}
+        <div id="o-cmp"></div>
       </div>`;
 
-    $$('[data-solve]', host).forEach((b) => b.addEventListener('click', () => { ev.solve = b.dataset.solve; ev.camera = null; calc(host, mode); }));
-    $$('[data-step]', host).forEach((b) => b.addEventListener('click', () => {
-      const key = b.dataset.step; const dir = Number(b.dataset.dir);
-      const list = key === 'iso' ? ISOS : key === 'ap' ? APERTURES : SPEEDS;
-      const i = list.indexOf(ev[key]);
-      ev[key] = list[Math.max(0, Math.min(list.length - 1, i + dir))];
-      calc(host, mode);
+    const update = (moved) => {
+      solve();
+      $('#o-iso', host).textContent = ev.iso;
+      $('#o-ap', host).textContent = apLabel(ev.ap);
+      $('#o-t', host).textContent = formatSpeed(ev.t);
+      const tNear = SPEEDS[nearestIdx(SPEEDS, ev.t)]; const aNear = APERTURES[nearestIdx(APERTURES, ev.ap)];
+      const out = ev.t > 1.5 || ev.t < 1 / 8000 || ev.ap < 1.2 || ev.ap > 32;
+      $('#o-note', host).innerHTML = `EV ${evAt().toFixed(1)} at ISO ${ev.iso} · nearest on the dials: ${apLabel(aNear)} at ${formatSpeed(tNear)}`
+        + (out ? '<div style="color:var(--amber);margin-top:4px">Outside the usual range. Change the ISO or the other setting.</div>' : '');
+      const solvedKey = ev.driver === 'ap' ? 't' : 'ap';
+      $$('.dial', host).forEach((d) => {
+        const k = d.dataset.dial;
+        d.classList.toggle('solved', k === solvedKey);
+        $('.dial-tag', d).textContent = k === solvedKey ? 'set by meter' : '';
+        $('.dial-v', d).textContent = k === 'iso' ? ev.iso : k === 'ap' ? apLabel(ev.ap) : formatSpeed(ev.t);
+        if (k !== moved) {
+          const inp = $('input', d);
+          inp.value = k === 'iso' ? ISOS.indexOf(ev.iso) : k === 'ap' ? nearestIdx(APERTURES, ev.ap) : nearestIdx(SPEEDS, ev.t);
+        }
+      });
+      const cmp = $('#o-cmp', host);
+      if (ev.camera == null) { cmp.innerHTML = ''; return; }
+      const diff = Math.log2(ev.camera / ev.t); // + means the camera gives more light
+      cmp.innerHTML = `<div class="status-big ${Math.abs(diff) <= 1 ? '' : 'live'}" style="margin-top:10px">${Math.abs(diff) <= 0.4 ? 'Meter agrees' : `Camera ${diff > 0 ? 'over' : 'under'}exposes by ${Math.abs(diff).toFixed(1)} EV`}</div>
+        <p class="muted small" style="text-align:center">${Math.abs(diff) <= 1 ? 'Within ±1 stop: the meter is sane.' : 'More than a stop out: suspect the meter, battery voltage or resistor ring.'}</p>`;
+    };
+
+    $$('input[type="range"]', host).forEach((inp) => inp.addEventListener('input', () => {
+      const k = inp.dataset.k; const i = Number(inp.value);
+      if (k === 'iso') ev.iso = ISOS[i];
+      else if (k === 'ap') { ev.ap = APERTURES[i]; ev.driver = 'ap'; }
+      else { ev.t = SPEEDS[i]; ev.driver = 't'; }
+      update(k);
     }));
-    $('[data-act="camera"]', host).addEventListener('change', (e) => { ev.camera = e.target.value ? Number(e.target.value) : null; calc(host, mode); });
+    $('[data-act="camera"]', host).addEventListener('change', (e) => { ev.camera = e.target.value ? Number(e.target.value) : null; update(); });
+    update();
   };
 
   home();

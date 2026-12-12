@@ -1,6 +1,6 @@
 import * as store from './store.js';
 import { iconFor, sortQuirks } from './cameras.js';
-import { esc, $, $$, icon, toast, fmtDate, money } from './ui.js';
+import { esc, $, $$, icon, toast, fmtDate, money, battLine } from './ui.js';
 import { grade, formatSpeed, formatStops } from './analysis.js';
 import { renderChecklist, checklistProgress } from './views/checklist.js';
 import { renderShutter } from './views/shutter.js';
@@ -19,6 +19,11 @@ function parse() {
   const [path, qs] = h.split('?');
   return { parts: path.split('/').filter(Boolean), query: new URLSearchParams(qs || '') };
 }
+
+// Native-app feel: block pinch zoom (iOS ignores user-scalable=no) and double-tap zoom.
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
 export function go(path) { location.hash = path; }
 
@@ -47,7 +52,7 @@ function mount(fn, ...args) {
 }
 
 // ---------- Shared bits ----------
-function topbar({ back, title, kicker, right = '' }) {
+function topbar({ back, title, kicker, right = '', sub = '' }) {
   return `
   <header class="topbar">
     <div class="topbar-row">
@@ -55,6 +60,7 @@ function topbar({ back, title, kicker, right = '' }) {
       <div class="title">${kicker ? `<div class="label">${esc(kicker)}</div>` : ''}<h1>${title}</h1></div>
       ${right}
     </div>
+    ${sub ? `<div class="topbar-meta">${sub}</div>` : ''}
     <div class="scale"></div>
   </header>`;
 }
@@ -93,6 +99,7 @@ function garage() {
       <div class="meta">
         <h3>${esc(p ? p.name : s.cameraModelId)}</h3>
         <div class="sub">${sub}${price ? ` · <span class="num">${price}</span>` : ''}</div>
+        ${battLine(p)}
         <div class="badges">
           <span class="badge ${stc}">${st}</span>
           ${sum ? `<span class="badge ${sum.cls}">${sum.text}</span>` : ''}
@@ -167,6 +174,7 @@ function picker() {
           <div class="icon">${iconFor(m, m.availableFinishes.includes('silver-black') ? 'silver-black' : m.availableFinishes[0])}</div>
           <div class="name">${esc(m.name)}</div>
           <div class="tag">${m.custom ? 'Custom' : m.overridden ? 'Customized' : esc(m.maxShutterSpeed ? `${m.shutterType} · ${m.maxShutterSpeed}` : m.shutterType)}</div>
+          ${battLine(m)}
         </a>`).join('')}
       <a class="pick add" href="#/import?back=new">${icon('plus')}<div class="name">Add / custom camera</div></a>
     </div>
@@ -186,7 +194,7 @@ function setup(modelId) {
   const common = (p.quirks || []).filter((q) => q.frequency === 'common').length;
 
   app.innerHTML = `
-  ${topbar({ back: '/new', kicker: 'Step 2 of 2', title: esc(p.name), right: `<a class="btn small" href="#/edit/${encodeURIComponent(p.id)}?back=setup">Edit</a>` })}
+  ${topbar({ back: '/new', kicker: 'Step 2 of 2', title: esc(p.name), sub: battLine(p), right: `<a class="btn small" href="#/edit/${encodeURIComponent(p.id)}?back=setup">Edit</a>` })}
   <main class="view stack">
     <div class="hero">
       <div class="hero-icon" id="hero">${iconFor(p, st.finish)}</div>
@@ -249,8 +257,9 @@ function workspace(s, tab, opts = {}) {
   app.innerHTML = `
   ${topbar({
     back: '/',
-    kicker: opts.baseline ? 'Baseline calibration' : [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).join(' · ') || 'Inspection',
+    kicker: opts.baseline ? 'Baseline calibration' : 'Inspection',
     title: esc(p.name),
+    sub: [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).map((t) => `<span class="ident">${esc(t)}</span>`).join('') + battLine(p),
     right: opts.baseline ? '' : `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div><a class="btn small" href="#/s/${s.sessionId}/wrap">Finish</a>`,
   })}
   <main class="view" id="tabview"></main>
@@ -286,7 +295,7 @@ function wrap(s) {
 
   const render = () => {
     app.innerHTML = `
-    ${topbar({ back: `/s/${s.sessionId}/checklist`, kicker: 'Wrap-up', title: esc(p.name) })}
+    ${topbar({ back: `/s/${s.sessionId}/checklist`, kicker: 'Wrap-up', title: esc(p.name), sub: battLine(p) })}
     <main class="view stack">
       <div class="panel redline row">
         <div style="width:110px">${iconFor(p, s.finish)}</div>

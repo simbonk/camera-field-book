@@ -60,7 +60,7 @@ export function renderEditor(app, { id, back }) {
   };
 
   const render = () => {
-    const y = window.scrollY;
+    const y = app.querySelector('main')?.scrollTop || 0;
     app.innerHTML = `
     <header class="topbar">
       <div class="topbar-row">
@@ -103,7 +103,7 @@ export function renderEditor(app, { id, back }) {
       </div>
     </main>
     <div class="dock"><button class="btn primary block" data-act="save">Save changes</button></div>`;
-    window.scrollTo(0, y);
+    app.querySelector('main').scrollTop = y;
     bind();
   };
 

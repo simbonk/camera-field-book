@@ -7,6 +7,7 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const P = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  battery: '<rect x="3" y="7" width="16" height="10" rx="1.5"/><path d="M21 10.5v3M6 10v4M9 10v4"/>',
   shutter: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5l3 7.5M20.5 12l-7.5 3M12 20.5l-3-7.5M3.5 12l7.5-3"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   tools: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L21 21"/>',
@@ -70,3 +71,7 @@ export async function copyText(text) {
     return ok;
   }
 }
+
+// The camera's battery, shown wherever the camera is.
+export const battLine = (p) => (p && p.batterySpec
+  ? `<div class="batt" title="Battery">${icon('battery')}<span>${esc(p.batterySpec)}</span></div>` : '');

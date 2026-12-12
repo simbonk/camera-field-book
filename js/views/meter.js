@@ -1,13 +1,11 @@
-// Phone light meter: estimates scene EV (at ISO 100) from a sample photo's EXIF, or live from
-// the rear camera on browsers that allow manual exposure control (Chrome on Android).
+// Phone light meter: estimates scene EV (at ISO 100) from an uploaded photo's EXIF exposure
+// plus its centre-weighted brightness, or from a chosen scene when no photo works.
 // Reflected, centre-weighted, and approximate: the calibration offset absorbs each phone's bias.
 import { readExposureExif } from '../exif.js';
-import { esc, $, $$, toast } from '../ui.js';
-const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+import { esc, $, $$, toast, icon } from '../ui.js';
 import { formatSpeed } from '../analysis.js';
 
 const OFFSET_KEY = 'fb.meterOffset';
-const PHONE_F = 1.8; // typical main-camera aperture; any error is absorbed by calibration
 const getOffset = () => Number(localStorage.getItem(OFFSET_KEY)) || 0;
 const setOffset = (v) => localStorage.setItem(OFFSET_KEY, String(Math.round(v * 10) / 10));
 
@@ -35,7 +33,6 @@ function centreWeighted(source, w, h) {
 export function mountMeter(host, scenes, onReading) {
   let raw = null; // uncalibrated EV100
   let source = '';
-  let live = null;
 
   host.innerHTML = `
     <div class="panel stack">
@@ -44,15 +41,8 @@ export function mountMeter(host, scenes, onReading) {
         <div class="v num" id="m-ev">—</div>
         <div class="muted small" id="m-src">Point at the subject and take a reading</div>
       </div>
-      <div class="meter-view hidden" id="m-view"><video playsinline muted autoplay></video><div class="spot"></div></div>
-      ${IOS ? `
-      <label class="btn primary block">From Photos<input type="file" accept="image/*" hidden data-act="photo"></label>
-      <p class="muted small" style="margin:0">iPhone: take the shot in the Camera app, then pick it here. Safari removes the exposure data from photos taken inside a web page, but keeps it for photos in your library.</p>` : `
-      <div class="grid2">
-        <label class="btn primary">Photo<input type="file" accept="image/*" capture="environment" hidden data-act="photo"></label>
-        <button class="btn" data-act="live" aria-pressed="false">Live</button>
-      </div>
-      <label class="linkbtn small" style="text-align:center">Or pick from your photos<input type="file" accept="image/*" hidden data-act="photo"></label>`}
+      <label class="btn primary block">${icon('download')} Upload a photo<input type="file" accept="image/*" hidden data-act="photo"></label>
+      <p class="muted small" style="margin:0">Take the shot in your phone's Camera app first, pointed at the subject, then upload it here. Photos taken inside a web page have their exposure data stripped, so they can't be metered.</p>
       <div id="m-msg"></div>
       <label class="field"><span class="label">No photo? Pick the light</span>
         <select class="input" data-act="scene">
@@ -74,10 +64,10 @@ export function mountMeter(host, scenes, onReading) {
               ${scenes.map((s) => `<option value="${s.ev}">EV ${s.ev === 7.5 ? '7–8' : s.ev} · ${esc(s.name)}</option>`).join('')}
             </select>
           </label>
+          <p class="muted small">The reading is approximate: reflected, centre-weighted, about ±1 stop until calibrated. Good for catching a dead or badly-off meter, not a replacement for a handheld one.</p>
           <p class="muted small">Calibrate once per phone against a meter you trust, or use sunny 16: a sunlit scene with hard shadows is EV 15. The offset is saved on this phone.</p>
         </div>
       </details>
-      <p class="muted small">Approximate: a reflected, centre-weighted phone reading, about ±1 stop until calibrated. Good for catching a dead or badly-off meter, not a replacement for a handheld one.</p>
     </div>`;
 
   const show = () => {
@@ -94,8 +84,7 @@ export function mountMeter(host, scenes, onReading) {
 
   // ----- Sample photo (works on iOS and Android) -----
   $('[data-act="scene"]', host).addEventListener('change', (e) => {
-    if (e.target.value === '') return;
-    stopLive(); msg('');
+    if (e.target.value === '') return; msg('');
     raw = Number(e.target.value) - getOffset(); // a scene value is already absolute: cancel the phone offset
     source = `Estimated from scene · ${e.target.selectedOptions[0].textContent.replace(/^EV [^·]+· /, '')}`;
     show();
@@ -105,15 +94,12 @@ export function mountMeter(host, scenes, onReading) {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    stopLive();
     msg('');
     let url;
     try {
       const exif = readExposureExif(await file.arrayBuffer());
       if (!exif || !exif.ExposureTime || !exif.FNumber || !exif.ISO) {
-        msg(IOS
-          ? 'This photo carries no exposure data. Take the shot in the iPhone Camera app, then pick it with From Photos. Or choose the light from the list below.'
-          : 'This photo carries no exposure data, so it cannot be metered. Try the camera button, a fresh photo from your library, or choose the light from the list below.', true);
+        msg('This photo has no exposure data. Take a fresh shot in the Camera app and upload that, or choose the light from the list below.', true);
         return;
       }
       url = URL.createObjectURL(file);
@@ -126,70 +112,11 @@ export function mountMeter(host, scenes, onReading) {
       source = `Photo · f/${exif.FNumber.toFixed(1)} · ${formatSpeed(exif.ExposureTime)} · ISO ${Math.round(exif.ISO)}`;
       show();
     } catch {
-      msg('That image could not be read. Try taking a new photo.', true);
+      msg('That image could not be read. Try another photo.', true);
     } finally {
       if (url) URL.revokeObjectURL(url);
     }
   }));
-
-  // ----- Live meter (needs manual exposure control) -----
-  async function startLive() {
-    msg('');
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    } catch (err) {
-      msg(err && err.name === 'NotAllowedError' ? 'Camera permission was refused.' : 'No camera available.', true);
-      return;
-    }
-    const track = stream.getVideoTracks()[0];
-    const caps = track.getCapabilities ? track.getCapabilities() : {};
-    if (!(caps.exposureMode && caps.exposureMode.includes('manual') && caps.exposureTime)) {
-      stream.getTracks().forEach((t) => t.stop());
-      msg('This browser does not let web apps control camera exposure (iPhone Safari and most desktops), so live metering is not possible. Use Photo instead.');
-      return;
-    }
-    const video = $('#m-view video', host);
-    video.srcObject = stream;
-    $('#m-view', host).classList.remove('hidden');
-    $('[data-act="live"]', host)?.setAttribute('aria-pressed', 'true');
-
-    const tMin = caps.exposureTime.min; const tMax = caps.exposureTime.max; // units of 100 µs
-    const isoCaps = caps.iso || null;
-    let iso = isoCaps ? Math.max(isoCaps.min, Math.min(isoCaps.max, 100)) : null;
-    let t = Math.max(tMin, Math.min(tMax, 100)); // 10 ms
-    const apply = () => track.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: t, ...(iso ? { iso } : {}) }] }).catch(() => {});
-    await apply();
-    let settle = 2; let ema = null;
-    live = { stream, timer: setInterval(async () => {
-      if (!video.videoWidth) return;
-      if (settle > 0) { settle--; return; }
-      const L = centreWeighted(video, video.videoWidth, video.videoHeight);
-      const s = track.getSettings ? track.getSettings() : {};
-      const tNow = s.exposureTime || t; const isoNow = s.iso || iso || 100;
-      if ((L < 0.05 || L > 0.5)) {
-        const want = t * (0.18 / Math.max(L, 0.005));
-        const next = Math.max(tMin, Math.min(tMax, want));
-        if (Math.abs(Math.log2(next / t)) > 0.2) { t = next; settle = 2; await apply(); return; }
-        if (isoCaps && L < 0.05 && iso < isoCaps.max) { iso = Math.min(isoCaps.max, iso * 4); settle = 2; await apply(); return; }
-      }
-      const sec = tNow / 10000;
-      const val = Math.log2((PHONE_F * PHONE_F) / sec) - Math.log2(isoNow / 100) + Math.log2(Math.max(L, 1e-4) / 0.18);
-      ema = ema == null ? val : ema * 0.6 + val * 0.4;
-      raw = ema;
-      source = `Live · ${formatSpeed(sec)} · ISO ${Math.round(isoNow)}${(L < 0.03 || L > 0.7) ? ' · out of range' : ''}`;
-      show();
-    }, 350) };
-  }
-  function stopLive() {
-    if (!live) return;
-    clearInterval(live.timer);
-    live.stream.getTracks().forEach((tr) => tr.stop());
-    live = null;
-    $('#m-view', host).classList.add('hidden');
-    $('[data-act="live"]', host)?.setAttribute('aria-pressed', 'false');
-  }
-  $('[data-act="live"]', host)?.addEventListener('click', () => (live ? stopLive() : startLive()));
 
   // ----- Calibration -----
   host.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
@@ -206,5 +133,5 @@ export function mountMeter(host, scenes, onReading) {
   });
 
   show();
-  return stopLive;
+  return () => {};
 }
