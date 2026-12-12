@@ -353,21 +353,14 @@ function quick(tab, query) {
 // ---------- Help ----------
 function help(query) {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const iosMajor = Number((navigator.userAgent.match(/OS (\d+)_/) || [])[1]) || 0;
-  const iosSteps = iosMajor && iosMajor < 26 ? `
+  // iOS 26 Safari reports an older OS version, so one set of steps covers both layouts.
+  const iosSteps = `
       <ol class="steps">
         <li>Open Field Book in <b>Safari</b>.</li>
-        <li>Tap the <b>Share</b> button (the square with an arrow) in the toolbar.</li>
-        <li>Scroll down the list and tap <b>Add to Home Screen</b>. If it isn't there, tap <b>Edit Actions</b> at the bottom and add it.</li>
-        <li>Tap <b>Add</b>.</li>
-      </ol>` : `
-      <ol class="steps">
-        <li>Open Field Book in <b>Safari</b>.</li>
-        <li>Tap the <b>•••</b> button beside the address bar, then tap <b>Share</b>.</li>
+        <li>Tap the <b>menu</b> button at the left of the address bar (three lines, or <b>•••</b> on some layouts), then tap <b>Share</b>. On iOS 18 and earlier, tap the <b>Share</b> button (the square with an arrow) in the toolbar instead.</li>
         <li>Tap <b>View More</b> if you see it, then scroll down and tap <b>Add to Home Screen</b>.</li>
-        <li>Make sure <b>Open as Web App</b> is on, then tap <b>Add</b>.</li>
-      </ol>
-      <p class="muted small">On iOS 18 and earlier the Share button sits in the toolbar instead of behind •••.</p>`;
+        <li>Leave <b>Open as Web App</b> on if it's shown, then tap <b>Add</b>.</li>
+      </ol>`;
   const sec = (id, title, body, open = false) => `
     <details class="panel help-sec" id="${id}" ${open ? 'open' : ''}>
       <summary><span class="label">${title}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
