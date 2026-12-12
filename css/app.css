@@ -794,3 +794,11 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 /* Backup nudge: a small save icon in the Home header */
 .save-nudge { position: relative; }
 .save-nudge i { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--bg); }
+
+/* Numbered steps: number centred on the first line, more air between steps */
+.steps li { padding: 0 0 14px 38px; min-height: 26px; }
+.steps li::before { width: 24px; height: 24px; font-size: 12px; top: 0; top: calc(.5lh - 12px); }
+.steps li:last-child { padding-bottom: 0; }
+.steps-head { margin: 6px 0 2px; }
+.install-more summary { display: inline-block; margin: 0; }
+.install-more[open] { display: grid; gap: 10px; }

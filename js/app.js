@@ -421,15 +421,17 @@ function help(query) {
     `, s0 === 'cameras')}
 
     ${sec('install', 'Add to Home Screen', `
-      ${isStandalone() ? '<p style="margin:0"><b>You are already using the Home Screen app.</b></p>' : ''}
+      ${isStandalone() ? '<p style="margin:0"><b>You are already using the Home Screen app.</b> Nothing to do here.</p>' : ''}
       <p style="margin:0">It opens full screen, works offline at the market, and Safari is less likely to clear its data.</p>
-      <div class="label ink">iPhone and iPad${ios ? ' · this device' : ''}</div>
+      ${isStandalone() ? '<details class="install-more"><summary class="linkbtn">Install on another phone</summary>' : ''}
+      <div class="label ink steps-head">iPhone and iPad${ios && !isStandalone() ? ' · this device' : ''}</div>
       ${iosSteps}
-      <div class="label ink">Android · Chrome${!ios ? ' · likely this device' : ''}</div>
+      <div class="label ink steps-head">Android · Chrome${!ios && !isStandalone() ? ' · likely this device' : ''}</div>
       <ol class="steps">
         <li>Tap the <b>⋮</b> menu at the top right.</li>
         <li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li>
       </ol>
+      ${isStandalone() ? '</details>' : ''}
       <p class="muted" style="margin:0">The Home Screen app keeps its own data, separate from Safari. If you started in Safari, back up there and restore in the Home Screen app.</p>
     `, s0 === 'install')}
 
