@@ -1,11 +1,12 @@
 import { sortQuirks } from '../cameras.js';
 import { UNIVERSAL, UNIVERSAL_COUNT } from '../checklist.js';
 import { esc, $, $$, icon } from '../ui.js';
+import { shutterSummary, meterSummary, TEST_IDS } from '../tests.js';
 
 export function checklistProgress(s, p) {
-  const ids = [...(p.quirks || []).map((q) => q.id), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
+  const ids = [TEST_IDS.shutter, TEST_IDS.meter, ...(p.quirks || []).map((q) => q.id), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
   const done = ids.filter((id) => s.checklist?.[id]?.status === 'pass' || s.checklist?.[id]?.status === 'fail').length;
-  return { done, total: (p.quirks || []).length + UNIVERSAL_COUNT };
+  return { done, total: 2 + (p.quirks || []).length + UNIVERSAL_COUNT };
 }
 
 const FREQ_LABEL = { common: 'Common', moderate: 'Moderate', rare: 'Rare' };
@@ -24,19 +25,19 @@ export function renderChecklist(root, ctx, onChange) {
   const chipsFor = (text) => {
     const t = text || '';
     const out = [];
-    if (/shutter lab|sensor fusion/i.test(t)) out.push(['Shutter Lab', `${base}/shutter`]);
-    if (/slow-?mo|240 ?fps/i.test(t)) out.push(['Slow-mo', `${base}/shutter?mode=slowmo`]);
+    if (/shutter lab|sensor fusion/i.test(t)) out.push(['Shutter test', `${base}/test/shutter?back=checklist`]);
+    if (/slow-?mo|240 ?fps/i.test(t)) out.push(['Slow-mo', `${base}/test/shutter?back=checklist&mode=slowmo`]);
     if (/light table|white screen|bright plain wall|bright surface/i.test(t)) out.push(['Light Table', `${base}/tools?open=light`]);
     if (/loupe/i.test(t)) out.push(['Loupe', `${base}/tools?open=loupe`]);
-    if (/\bEV\b|meter vs|compare the camera's meter/i.test(t)) out.push(['Light meter', `${base}/tools?open=meter`]);
+    if (/\bEV\b|meter vs|compare the camera's meter/i.test(t)) out.push(['Light meter', `${base}/test/meter?back=checklist`]);
     return out.length ? `<div class="chips">${out.map(([l, h]) => `<a class="chip" href="${h}">${esc(l)} →</a>`).join('')}</div>` : '';
   };
 
-  const item = ({ id, title, how, detail, freq, sev, warn }) => {
+  const item = ({ id, title, how, detail, freq, sev, warn, test, sum, run }) => {
     const st = s.checklist[id] || {};
     const collapsed = st.status === 'pass' && !expanded.has(id);
     return `
-    <div class="check ${freq ? `freq-${freq}` : ''} ${warn ? 'warn-item' : ''} ${collapsed ? 'collapsed' : ''}" data-id="${esc(id)}">
+    <div class="check ${freq ? `freq-${freq}` : ''} ${warn ? 'warn-item' : ''} ${test ? 'test-item' : ''} ${collapsed ? 'collapsed' : ''}" data-id="${esc(id)}">
       <button class="mini" data-act="expand"><span class="ok">✓</span><span class="ttl">${esc(title)}</span>${st.note ? icon('note') : ''}</button>
       <div class="head">
         <h3>${esc(title)}</h3>
@@ -44,7 +45,7 @@ export function renderChecklist(root, ctx, onChange) {
       </div>
       ${detail ? `<div class="detail">${esc(detail)}</div>` : ''}
       ${how ? `<div class="how">${freq ? '<b>Test:</b> ' : ''}${esc(how)}</div>` : ''}
-      ${chipsFor(how)}
+      ${test ? `${sum ? `<div class="test-sum">${esc(sum)}</div>` : ''}<div class="chips"><a class="chip" href="${run}">${sum ? 'Open test' : 'Run test'} →</a></div>` : chipsFor(how)}
       <div class="acts">
         <button data-set="pass" ${st.status === 'pass' ? 'data-on="pass"' : ''} aria-pressed="${st.status === 'pass'}">${icon('check')} Pass</button>
         <button data-set="fail" ${st.status === 'fail' ? 'data-on="fail"' : ''} aria-pressed="${st.status === 'fail'}">${icon('x')} Fail</button>
@@ -59,7 +60,12 @@ export function renderChecklist(root, ctx, onChange) {
   const render = () => {
     const tested = (s.shutterTests || []).length;
     root.innerHTML = `
-    <a class="banner" href="${base}/shutter">${icon('shutter')}<div><b>${tested ? `${tested} shutter test${tested > 1 ? 's' : ''} saved` : 'Run a shutter check'}</b><div class="muted small">${tested ? 'Add more speeds or try slow-mo' : 'Time 1s to 1/30s by sound, in a quiet room'}</div></div><span class="go">Open →</span></a>
+    <span class="label ink">Tests</span>
+    <div style="margin-top:10px">
+      ${item({ id: TEST_IDS.shutter, title: '1 · Shutter speeds', how: 'Time 1s to 1/30s by sound in a quiet room, or film it in slow-mo.', test: true, sum: shutterSummary(s)?.text, run: `${base}/test/shutter?back=checklist` })}
+      ${item({ id: TEST_IDS.meter, title: '2 · Light meter', how: "Upload a photo of the scene and compare the shutter speed the camera's meter asks for.", test: true, sum: meterSummary(s)?.text, run: `${base}/test/meter?back=checklist` })}
+    </div>
+    <div class="section"></div>
     ${quirks.length ? `
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <span class="label ink">Known issues · ${esc(p.name)}</span>
@@ -93,6 +99,7 @@ export function renderChecklist(root, ctx, onChange) {
         return;
       }
       cur.status = cur.status === kind ? undefined : kind;
+      delete cur.auto;
       if (!cur.status && !cur.note) delete s.checklist[id]; else s.checklist[id] = cur;
       $$('[data-set="pass"],[data-set="fail"]', el).forEach((x) => {
         const on = cur.status === x.dataset.set;

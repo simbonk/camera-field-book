@@ -28,7 +28,8 @@ export function renderTools(root, ctx = {}) {
   const home = () => {
     leaveSub();
     root.innerHTML = `
-      <button class="tool-tile" data-tool="meter">${icon('meter')}<div><h3>Light meter</h3><div class="muted small">Meter the scene with your phone and get the settings to compare</div></div></button>
+      ${ctx.session && !ctx.quick && !ctx.testMode ? `<a class="tool-tile" href="#/s/${ctx.session.sessionId}/test/shutter?back=tools">${icon('shutter')}<div><h3>Shutter test</h3><div class="muted small">Time the shutter by sound or slow-mo</div></div></a>` : ''}
+      ${ctx.session && !ctx.quick && !ctx.testMode ? `<a class="tool-tile" href="#/s/${ctx.session.sessionId}/test/meter?back=tools">${icon('meter')}<div><h3>Light meter test</h3><div class="muted small">Meter from a photo and compare the camera</div></div></a>` : `<button class="tool-tile" data-tool="meter">${icon('meter')}<div><h3>Light meter</h3><div class="muted small">Meter the scene with your phone and get the settings to compare</div></div></button>`}
       <button class="tool-tile" data-tool="light">${icon('sun')}<div><h3>Light table</h3><div class="muted small">Full-screen white for haze, fungus and capping checks</div></div></button>
       <button class="tool-tile" data-tool="ev">${icon('ev')}<div><h3>EV reference</h3><div class="muted small">Sanity-check the camera's meter against known scenes</div></div></button>
       <button class="tool-tile" data-tool="loupe">${icon('loupe')}<div><h3>Inspection loupe</h3><div class="muted small">Rear camera at max zoom with contrast and invert</div></div></button>`;
@@ -44,10 +45,10 @@ export function renderTools(root, ctx = {}) {
   // Shared shell: header block (scene presets or the light meter) + exposure calculator.
   const evView = (mode) => {
     root.innerHTML = `
-      <button class="linkbtn" data-act="back">← All tools</button>
+      ${ctx.testMode ? '' : '<button class="linkbtn" data-act="back">← All tools</button>'}
       <div id="ev-head"></div>
       <div id="ev-calc"></div>`;
-    $('[data-act="back"]', root).addEventListener('click', home);
+    $('[data-act="back"]', root)?.addEventListener('click', home);
     const head = $('#ev-head', root);
     const calcHost = $('#ev-calc', root);
     if (mode === 'meter') {
@@ -147,8 +148,17 @@ export function renderTools(root, ctx = {}) {
       const cmp = $('#o-cmp', host);
       if (ev.camera == null) { cmp.innerHTML = ''; return; }
       const diff = Math.log2(ev.camera / ev.t); // + means the camera gives more light
+      const canSave = ctx.session && !ctx.quick && ctx.onTestSaved;
       cmp.innerHTML = `<div class="status-big ${Math.abs(diff) <= 1 ? '' : 'live'}" style="margin-top:10px">${Math.abs(diff) <= 0.4 ? 'Meter agrees' : `Camera ${diff > 0 ? 'over' : 'under'}exposes by ${Math.abs(diff).toFixed(1)} EV`}</div>
-        <p class="muted small" style="text-align:center">${Math.abs(diff) <= 1 ? 'Within ±1 stop: the meter is sane.' : 'More than a stop out: suspect the meter, battery voltage or resistor ring.'}</p>`;
+        <p class="muted small" style="text-align:center">${Math.abs(diff) <= 1 ? 'Within ±1 stop: the meter is sane.' : 'More than a stop out: suspect the meter, battery voltage or resistor ring.'}</p>
+        ${canSave ? '<button class="btn primary block" data-act="save-reading">Save this reading</button>' : ''}`;
+      $('[data-act="save-reading"]', cmp)?.addEventListener('click', async () => {
+        const s = ctx.session;
+        s.meterTests = s.meterTests || [];
+        s.meterTests.push({ at: new Date().toISOString(), ev100: Math.round(ev100 * 10) / 10, iso: ev.iso, ap: ev.ap, phoneT: ev.t, cameraT: ev.camera, diff: +diff.toFixed(2) });
+        await ctx.onTestSaved('meter');
+        toast('Reading saved');
+      });
     };
 
     $$('input[type="range"]', host).forEach((inp) => inp.addEventListener('input', () => {

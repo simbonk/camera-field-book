@@ -47,7 +47,7 @@ export function renderShutter(root, ctx) {
       </table>`;
     $$('[data-del]', el).forEach((b) => b.addEventListener('click', () => {
       s.shutterTests.splice(Number(b.dataset.del), 1);
-      ctx.save();
+      if (ctx.onTestSaved) ctx.onTestSaved('shutter'); else ctx.save();
       renderResults();
     }));
   };
@@ -251,6 +251,7 @@ function renderLive(root, ctx, onSaved) {
     s.shutterTests = s.shutterTests || [];
     s.shutterTests.push(test);
     await ctx.save();
+    if (ctx.onTestSaved) await ctx.onTestSaved('shutter');
     toast(`${state.speed} saved`);
     onSaved();
     // Advance to the next untested speed for one-handed flow.

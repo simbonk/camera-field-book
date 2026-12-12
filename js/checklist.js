@@ -42,7 +42,6 @@ export const UNIVERSAL = [
     group: 'Electronics & metering',
     items: [
       ['universal_battery', 'Battery compartment', 'Look for green corrosion and check the cap threads.'],
-      ['universal_meter', 'Meter vs EV reference', 'Compare the camera\'s meter with the EV tool. Within ±1 stop is fine.'],
       ['universal_dof', 'DOF preview / stop-down', 'Stop down at f/16. The blades should close and reopen instantly.'],
     ],
   },

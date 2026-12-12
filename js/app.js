@@ -7,6 +7,7 @@ import { renderShutter } from './views/shutter.js';
 import { renderTools } from './views/tools.js';
 import { renderImporter } from './views/importer.js';
 import { renderEditor } from './views/editor.js';
+import { shutterSummary, meterSummary, autoVerdict, verdictOf, TEST_IDS } from './tests.js';
 
 const app = $('#app');
 let cleanup = null;
@@ -41,8 +42,9 @@ async function route() {
   if (a === 's' && b) {
     const s = store.getSession(b);
     if (!s) return go('/');
-    if (c === 'wrap') return wrap(s);
-    return workspace(s, c || 'checklist', { query });
+    if (c === 'wrap') return go(`/s/${s.sessionId}/overview`);
+    if (c === 'test') return testScreen(s, parts[3] === 'meter' ? 'meter' : 'shutter', query);
+    return workspace(s, c || 'overview', { query });
   }
   go('/');
 }
@@ -66,36 +68,37 @@ function topbar({ back, title, kicker, right = '', sub = '' }) {
   </header>`;
 }
 
-export function shutterSummary(s) {
-  const t = s.shutterTests || [];
-  if (!t.length) return null;
-  const grades = t.filter((x) => isFinite(x.stopError)).map((x) => grade(x.stopError));
-  const ok = grades.filter((g) => g === 'ok').length;
-  const worst = grades.includes('bad') ? 'bad' : grades.includes('warn') ? 'warn' : 'ok';
-  const capping = t.some((x) => x.cappingDetected);
-  return { text: `Shutter ${ok}/${grades.length}${capping ? ' · capping' : ''}`, cls: capping ? 'bad' : worst };
-}
-
 const STATUS = {
-  purchased: ['Purchased', 'solid'],
-  passed: ['Passed', ''],
-  in_progress: ['In progress', 'warn'],
+  purchased: ['Owned', 'solid'],
+  passed: ['Skipped', ''],
+  in_progress: ['Considering', 'warn'],
+};
+const OUTCOMES = [['in_progress', 'Considering'], ['purchased', 'Owned'], ['passed', 'Skipped']];
+const FILTERS = [['all', 'All'], ['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped']];
+const inFilter = (s, f) => f === 'all' || (f === 'owned' ? s.outcome === 'purchased' : f === 'skipped' ? s.outcome === 'passed' : s.outcome !== 'purchased' && s.outcome !== 'passed');
+const verdictBadge = (s, kind, sum) => {
+  const v = verdictOf(s, kind);
+  if (!sum && !v) return '';
+  const label = kind === 'shutter' ? 'Shutter' : 'Meter';
+  if (v === 'fail') return `<span class="badge bad">${label} ✕${kind === 'meter' && sum ? ` ${sum.ev}` : ''}</span>`;
+  if (v === 'pass') return `<span class="badge ok">${label} ✓</span>`;
+  return sum ? `<span class="badge ${sum.cls}">${sum.short}</span>` : '';
 };
 
 // ---------- Garage ----------
 function garage() {
   const all = store.getSessions();
   const f = ui.garageFilter;
-  const list = all.filter((s) => f === 'all' || (f === 'owned' ? s.outcome === 'purchased' : s.outcome === 'passed'));
+  const list = all.filter((s) => inFilter(s, f));
 
   const card = (s) => {
     const p = store.getProfile(s.cameraModelId);
-    const sum = shutterSummary(s);
+    const prog = p ? checklistProgress(s, p) : null;
     const [st, stc] = STATUS[s.outcome] || STATUS.in_progress;
     const sub = [s.serialNumber && `No. ${esc(s.serialNumber)}`, fmtDate(s.createdAt), s.location && esc(s.location)].filter(Boolean).join(' · ');
     const price = s.outcome === 'purchased' && s.pricePaid != null ? money(s.pricePaid) : money(s.askingPrice);
     return `
-    <a class="card" href="#/s/${s.sessionId}/${s.outcome === 'in_progress' ? 'checklist' : 'wrap'}">
+    <a class="card" href="#/s/${s.sessionId}/overview">
       <div class="icon">${iconFor(p, s.finish)}</div>
       <div class="meta">
         <h3>${esc(p ? p.name : s.cameraModelId)}</h3>
@@ -103,26 +106,26 @@ function garage() {
         ${battLine(p)}
         <div class="badges">
           <span class="badge ${stc}">${st}</span>
-          ${sum ? `<span class="badge ${sum.cls}">${sum.text}</span>` : ''}
+          ${verdictBadge(s, 'shutter', shutterSummary(s))}
+          ${verdictBadge(s, 'meter', meterSummary(s))}
+          ${prog ? `<span class="badge">${prog.done}/${prog.total}</span>` : ''}
         </div>
       </div>
     </a>`;
   };
 
-  const fLabel = { owned: 'Owned', passed: 'Passed', all: 'All' }[f];
   app.innerHTML = `
   <header class="topbar">
     <div class="topbar-row">
       <div class="title wordmark"><h1>Field&nbsp;Book</h1><span class="rl"></span></div>
       <button class="iconbtn" data-act="menu" aria-label="Menu" aria-haspopup="dialog">${icon('more')}</button>
     </div>
+    <div class="filters" role="group" aria-label="Filter">
+      ${FILTERS.map(([k, l]) => `<button data-filter="${k}" aria-pressed="${f === k}">${l}<span class="num">${all.filter((s) => inFilter(s, k)).length}</span></button>`).join('')}
+    </div>
     <div class="scale"></div>
   </header>
   <main class="view">
-    <div class="row" style="margin-bottom:10px">
-      <span class="label grow">${fLabel} · ${list.length}</span>
-      ${f !== 'all' ? '<button class="linkbtn small" data-filter="all">Show all</button>' : ''}
-    </div>
     <div class="cards">
       ${list.length ? list.map(card).join('') : `
         <div class="empty">
@@ -134,21 +137,17 @@ function garage() {
   <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} New inspection</a></div>`;
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
-  $('[data-act="menu"]', app).addEventListener('click', () => openMenu(f));
+  $('[data-act="menu"]', app).addEventListener('click', openMenu);
 }
 
 // Bottom sheet with the filter, quick tools, help and data.
-function openMenu(f) {
+function openMenu() {
   const back = document.createElement('div');
   back.className = 'sheet-back';
   back.innerHTML = `
     <div class="sheet" role="dialog" aria-label="Menu">
       <div class="grab"></div>
-      <span class="label">Show</span>
-      <div class="seg" role="group" aria-label="Filter" style="margin-top:8px">
-        ${[['owned', 'Owned'], ['passed', 'Passed'], ['all', 'All']].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
-      </div>
-      <span class="label" style="margin-top:18px;display:block">Quick tools · any camera</span>
+      <span class="label" style="display:block">Quick tools · any camera</span>
       <div class="menu-list">
         <a href="#/quick/shutter">${icon('shutter')}<span><b>Shutter checker</b><small>Time a shutter by sound</small></span></a>
         <a href="#/quick/tools?open=meter">${icon('meter')}<span><b>Light meter</b><small>Meter from a photo and compare</small></span></a>
@@ -173,7 +172,6 @@ function openMenu(f) {
   back.addEventListener('click', (e) => { if (e.target === back) close(); });
   $('[data-act="close"]', back).addEventListener('click', close);
   $$('a', back).forEach((x) => x.addEventListener('click', close));
-  $$('[data-filter]', back).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; close(); garage(); }));
   $('[data-act="export"]', back).addEventListener('click', async () => {
     const data = await store.exportAll();
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
@@ -354,31 +352,25 @@ function tally(s) {
 
 function workspace(s, tab, opts = {}) {
   const p = store.getProfile(s.cameraModelId) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
-  const tabs = [['shutter', 'Shutter', 'shutter'], ['checklist', 'Checklist', 'list'], ['tools', 'Tools', 'tools']];
-  if (!tabs.some((t) => t[0] === tab)) tab = 'checklist';
+  const tabs = [['overview', 'Overview', 'note'], ['checklist', 'Checklist', 'list'], ['tools', 'Tools', 'tools']];
+  if (!tabs.some((t) => t[0] === tab)) tab = 'overview';
   const prog = checklistProgress(s, p);
 
   app.innerHTML = `
-  ${topbar({
-    back: '/',
-    kicker: 'Inspection',
-    title: esc(p.name),
-    sub: [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).map((t) => `<span class="ident">${esc(t)}</span>`).join('') + battLine(p),
-    right: `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div><a class="btn small" href="#/s/${s.sessionId}/wrap">Finish</a>`,
-  })}
+  ${header(s, p)}
   <main class="view" id="tabview"></main>
-  ${`
   <nav class="tabbar" aria-label="Inspection">
     ${tabs.map(([k, l, ic]) => `<a href="#/s/${s.sessionId}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}${k === 'checklist' ? ` <span class="num">${prog.done}/${prog.total}</span>` : ''}</span></a>`).join('')}
-  </nav>`}`;
+  </nav>`;
 
   const view = $('#tabview', app);
   const ctx = {
     session: s, profile: p, save: () => store.saveSession(s),
     open: opts.query ? opts.query.get('open') : null,
     mode: opts.query ? opts.query.get('mode') : null,
+    onTestSaved: (kind) => { autoVerdict(s, kind); return store.saveSession(s); },
   };
-  if (tab === 'shutter') cleanup = renderShutter(view, ctx);
+  if (tab === 'overview') overview(view, s, p);
   else if (tab === 'tools') cleanup = renderTools(view, ctx);
   else cleanup = renderChecklist(view, ctx, () => {
     const pr = checklistProgress(s, p);
@@ -389,78 +381,135 @@ function workspace(s, tab, opts = {}) {
   });
 }
 
-// ---------- Wrap-up ----------
-function wrap(s) {
-  const p = store.getProfile(s.cameraModelId) || { name: s.cameraModelId, quirks: [], svg: {} };
-  const prog = checklistProgress(s, p);
-  const fails = Object.entries(s.checklist || {}).filter(([, v]) => v.status === 'fail').length;
-  const sum = shutterSummary(s);
-  const draft = { outcome: s.outcome, pricePaid: s.pricePaid ?? '', notes: s.generalNotes || '' };
+function header(s, p, { back = '/', kicker = 'Inspection', right } = {}) {
+  return topbar({
+    back, kicker, title: esc(p.name),
+    sub: [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).map((t) => `<span class="ident">${esc(t)}</span>`).join('') + battLine(p),
+    right: right ?? `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div>`,
+  });
+}
 
-  const render = () => {
-    app.innerHTML = `
-    ${topbar({ back: `/s/${s.sessionId}/checklist`, kicker: 'Wrap-up', title: esc(p.name), sub: battLine(p) })}
-    <main class="view stack">
-      <div class="panel redline row">
-        <div style="width:110px">${iconFor(p, s.finish)}</div>
+// ---------- Overview: the camera's own page ----------
+function overview(view, s, p) {
+  const prog = checklistProgress(s, p);
+  const fails = Object.values(s.checklist || {}).filter((v) => v.status === 'fail').length;
+  const sh = shutterSummary(s); const me = meterSummary(s);
+  const base = `#/s/${s.sessionId}`;
+  const verdict = (kind, sum) => {
+    const v = verdictOf(s, kind);
+    if (v === 'pass') return '<span class="vd ok">Pass</span>';
+    if (v === 'fail') return `<span class="vd bad">Fail${kind === 'meter' && sum ? ` ${sum.ev}` : ''}</span>`;
+    return sum ? `<span class="vd ${sum.cls}">${kind === 'meter' ? sum.ev : 'Check'}</span>` : '<span class="vd">Not run</span>';
+  };
+  const draw = () => {
+    view.innerHTML = `
+    <div class="stack">
+      <div class="hero-row">
+        <div class="hero-icon-sm">${iconFor(p, s.finish)}</div>
         <div class="grow">
           <div class="muted small">${fmtDate(s.createdAt)}${s.location ? ` · ${esc(s.location)}` : ''}</div>
-          ${s.askingPrice != null ? `<div class="num">Asking ${money(s.askingPrice)}</div>` : ''}
-          <div class="badges row wrap" style="margin-top:6px;gap:6px">
-            <span class="badge">${prog.done}/${prog.total} checked</span>
-            ${fails ? `<span class="badge bad">${fails} fail${fails > 1 ? 's' : ''}</span>` : ''}
-            ${sum ? `<span class="badge ${sum.cls}">${sum.text}</span>` : '<span class="badge">No shutter tests</span>'}
-          </div>
+          ${s.askingPrice != null ? `<div class="num small">Asking ${money(s.askingPrice)}</div>` : ''}
         </div>
       </div>
-
-      ${(s.shutterTests || []).length ? `
-      <div class="panel">
-        <span class="label">Shutter results</span>
-        <table class="tests" style="margin-top:6px">
-          <tr><th>Dialed</th><th>Measured</th><th>Error</th><th>Method</th></tr>
-          ${s.shutterTests.map((t) => `<tr><td>${esc(t.dialedSpeed)}</td><td>${esc(t.measuredSpeed || '—')}${t.measuredMs ? ` <span class="muted small">${t.measuredMs.toFixed(1)} ms</span>` : ''}</td>
-            <td class="${isFinite(t.stopError) ? grade(t.stopError) : ''}">${isFinite(t.stopError) ? formatStops(t.stopError) : '—'}${t.cappingDetected ? ' <span class="badge bad">Cap</span>' : ''}</td>
-            <td class="muted small">${t.method === 'slowmo_video' ? 'Slow-mo' : 'Live'} · ${esc(t.confidence)}</td></tr>`).join('')}
-        </table>
-      </div>` : ''}
-
-      <div class="field"><span class="label">Outcome</span>
-        <div class="seg">
-          ${[['purchased', 'Purchased'], ['passed', 'Passed'], ['in_progress', 'Undecided']].map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${draft.outcome === k}">${l}</button>`).join('')}
-        </div>
+      <div class="seg" role="group" aria-label="Status">
+        ${OUTCOMES.map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${(s.outcome || 'in_progress') === k}">${l}</button>`).join('')}
       </div>
-      ${draft.outcome === 'purchased' ? `
+      ${s.outcome === 'purchased' ? `
       <label class="field"><span class="label">Price paid</span>
-        <input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(draft.pricePaid)}" placeholder="${s.askingPrice ?? ''}"></label>` : ''}
+        <input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></label>` : ''}
       <label class="field"><span class="label">Notes</span>
-        <textarea class="input" data-f="notes" placeholder="Condition, what the seller said, why you passed…">${esc(draft.notes)}</textarea></label>
+        <textarea class="input grow-ta" data-f="notes" placeholder="Condition, what the seller said, why you bought or skipped it…">${esc(s.generalNotes || '')}</textarea></label>
 
-      <div class="row" style="justify-content:space-between">
-        <a class="linkbtn" href="#/s/${s.sessionId}/checklist">Back to inspection</a>
-        <button class="linkbtn" data-act="delete" style="color:#ff8a95">Delete inspection</button>
-      </div>
-    </main>
-    <div class="dock"><button class="btn primary block" data-act="save">Save</button></div>`;
+      <span class="label" style="margin-top:6px">Tests</span>
+      <a class="test-row" href="${base}/test/shutter?back=overview">
+        ${icon('shutter')}<div class="grow"><b>Shutter</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>
+      <a class="test-row" href="${base}/test/meter?back=overview">
+        ${icon('meter')}<div class="grow"><b>Light meter</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>
+      <a class="test-row" href="${base}/checklist">
+        ${icon('list')}<div class="grow"><b>Checklist</b><div class="muted small">${prog.done} of ${prog.total} checked${fails ? ` · ${fails} failed` : ''}</div></div><span class="go">›</span></a>
 
-    $$('[data-outcome]', app).forEach((b) => b.addEventListener('click', () => { draft.outcome = b.dataset.outcome; render(); }));
-    $$('[data-f]', app).forEach((el) => el.addEventListener('input', () => { draft[el.dataset.f] = el.value; }));
-    $('[data-act="save"]', app).addEventListener('click', async () => {
-      s.outcome = draft.outcome;
-      const pp = parseFloat(String(draft.pricePaid).replace(/[^\d.]/g, ''));
-      s.pricePaid = s.outcome === 'purchased' ? (isFinite(pp) ? pp : s.askingPrice) : null;
-      s.generalNotes = draft.notes;
+      <div style="text-align:center;margin-top:12px"><button class="linkbtn" data-act="delete" style="color:#ff8a95">Delete this camera</button></div>
+    </div>`;
+
+    $$('[data-outcome]', view).forEach((b) => b.addEventListener('click', async () => {
+      s.outcome = b.dataset.outcome;
+      if (s.outcome === 'purchased' && s.pricePaid == null) s.pricePaid = s.askingPrice ?? null;
       await store.saveSession(s);
-      toast('Saved');
-      go('/');
-    });
-    $('[data-act="delete"]', app).addEventListener('click', async () => {
-      if (!confirm('Delete this inspection? This cannot be undone.')) return;
+      toast(`Marked ${STATUS[s.outcome][0].toLowerCase()}`);
+      draw();
+    }));
+    let t;
+    $$('[data-f]', view).forEach((el) => el.addEventListener('input', () => {
+      if (el.dataset.f === 'notes') s.generalNotes = el.value;
+      else { const v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); s.pricePaid = isFinite(v) ? v : null; }
+      clearTimeout(t); t = setTimeout(() => store.saveSession(s), 400);
+    }));
+    $('[data-act="delete"]', view).addEventListener('click', async () => {
+      if (!confirm('Delete this camera and its inspection? This cannot be undone.')) return;
       await store.deleteSession(s.sessionId);
       go('/');
     });
   };
-  render();
+  draw();
+}
+
+// ---------- Test screens: shutter and light meter, opened from the checklist or overview ----------
+function testScreen(s, kind, query) {
+  const p = store.getProfile(s.cameraModelId) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
+  const back = query.get('back') === 'checklist' ? 'checklist' : query.get('back') === 'tools' ? 'tools' : 'overview';
+  const id = TEST_IDS[kind];
+  app.innerHTML = `
+  ${header(s, p, { back: `/s/${s.sessionId}/${back}`, kicker: kind === 'shutter' ? 'Shutter test' : 'Light meter test', right: '' })}
+  <main class="view">
+    <div class="verdict-bar" id="verdict"></div>
+    <div id="test-host" style="margin-top:12px"></div>
+    <div id="meter-results" class="section"></div>
+  </main>`;
+  const drawVerdict = () => {
+    const cur = s.checklist?.[id] || {};
+    $('#verdict', app).innerHTML = `
+      <span class="label grow">Verdict${cur.auto ? ' · from results' : ''}</span>
+      <button data-v="pass" aria-pressed="${cur.status === 'pass'}" ${cur.status === 'pass' ? 'data-on="pass"' : ''}>${icon('check')} Pass</button>
+      <button data-v="fail" aria-pressed="${cur.status === 'fail'}" ${cur.status === 'fail' ? 'data-on="fail"' : ''}>${icon('x')} Fail</button>`;
+    $$('[data-v]', app).forEach((b) => b.addEventListener('click', async () => {
+      s.checklist = s.checklist || {};
+      const c = s.checklist[id] || {};
+      c.status = c.status === b.dataset.v && !c.auto ? undefined : b.dataset.v;
+      delete c.auto;
+      if (!c.status && !c.note) delete s.checklist[id]; else s.checklist[id] = c;
+      await store.saveSession(s);
+      drawVerdict();
+    }));
+  };
+  const drawMeterResults = () => {
+    const el = $('#meter-results', app);
+    const list = s.meterTests || [];
+    if (kind !== 'meter' || !list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `
+      <span class="label">Saved readings</span>
+      <table class="tests">
+        <tr><th>Settings</th><th>Phone</th><th>Camera</th><th>Diff</th><th></th></tr>
+        ${list.map((t, i) => `<tr>
+          <td class="small">ISO ${t.iso}<br>f/${t.ap < 10 ? Math.round(t.ap * 10) / 10 : Math.round(t.ap)}</td>
+          <td>${formatSpeed(t.phoneT)}</td><td>${formatSpeed(t.cameraT)}</td>
+          <td class="${Math.abs(t.diff) <= 0.4 ? 'ok' : Math.abs(t.diff) <= 1 ? 'warn' : 'bad'}">${t.diff >= 0 ? '+' : '−'}${Math.abs(t.diff).toFixed(1)}</td>
+          <td style="text-align:right"><button class="iconbtn" data-del="${i}" aria-label="Delete reading" style="width:44px;height:44px">${icon('trash')}</button></td></tr>`).join('')}
+      </table>`;
+    $$('[data-del]', el).forEach((b) => b.addEventListener('click', async () => {
+      s.meterTests.splice(Number(b.dataset.del), 1);
+      autoVerdict(s, 'meter');
+      await store.saveSession(s);
+      drawMeterResults(); drawVerdict();
+    }));
+  };
+  const ctx = {
+    session: s, profile: p, save: () => store.saveSession(s), testMode: true,
+    open: kind === 'meter' ? 'meter' : null, mode: query.get('mode'),
+    onTestSaved: async (k) => { autoVerdict(s, k); await store.saveSession(s); drawVerdict(); drawMeterResults(); },
+  };
+  const host = $('#test-host', app);
+  cleanup = kind === 'shutter' ? renderShutter(host, ctx) : renderTools(host, ctx);
+  drawVerdict(); drawMeterResults();
 }
 
 // ---------- Boot ----------
