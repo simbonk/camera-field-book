@@ -1,5 +1,5 @@
 // Offline-first service worker: precache the whole app shell, serve cache-first.
-const VERSION = 'fb-v14';
+const VERSION = 'fb-v15';
 const SHELL = [
   './',
   './index.html',
@@ -31,6 +31,7 @@ const SHELL = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  './icons/share-qr.svg',
 ];
 
 self.addEventListener('install', (e) => {

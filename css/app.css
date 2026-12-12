@@ -547,3 +547,4 @@ img, svg { -webkit-user-drag: none; }
 .pick .batt svg { margin-top: 1px; }
 main.view { overflow-x: hidden; }
 .card .batt span { white-space: normal; }
+.qr { width: 200px; height: 200px; image-rendering: pixelated; border-radius: 6px; }
