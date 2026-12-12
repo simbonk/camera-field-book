@@ -706,3 +706,9 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 .shelf-head .rl { flex: 1; height: 1px; background: var(--line-2); position: relative; }
 .shelf-head .rl::before { content: ""; position: absolute; left: 0; top: -1px; width: 18px; height: 2px; background: var(--red); }
 .st-tag.solid { color: var(--ink); }
+
+/* Loaded film */
+.loaded { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #ff8a95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.loaded i { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+.tile .loaded { margin-top: 3px; }
+.tile-foot { margin-top: auto; padding-top: 6px; }

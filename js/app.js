@@ -97,6 +97,7 @@ const STATUS = {
 const TOOL_NAMES = { ev: 'EV reference', meter: 'Light meter test' };
 const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['passed', 'Skipped']];
 const FILTERS = [['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped'], ['all', 'All']];
+const FILM_STOCKS = ['Portra 160', 'Portra 400', 'Portra 800', 'Ektar 100', 'Gold 200', 'UltraMax 400', 'ColorPlus 200', 'Ektachrome E100', 'Tri-X 400', 'T-Max 100', 'T-Max 400', 'HP5 Plus', 'FP4 Plus', 'Delta 100', 'Delta 400', 'Delta 3200', 'Pan F Plus 50', 'XP2 Super', 'Fomapan 100', 'Fomapan 400', 'Ilford Pan 400', 'Kentmere 400', 'CineStill 800T', 'CineStill 400D', 'Lomo 400', 'Velvia 50', 'Provia 100F'];
 const SHELVES = [['top', 'Top shelf'], ['middle', 'Middle shelf'], ['bottom', 'Bottom shelf']];
 const SORTS = [['shelf', 'Shelf'], ['newest', 'Newest'], ['name', 'Name'], ['score', 'Score']];
 
@@ -162,6 +163,7 @@ function garage() {
       <div class="tile-top"><span class="frame num">${frame.get(s.sessionId)}</span>${prog ? `<span class="score num ${fails ? 'bad' : ''}">${prog.done}/${prog.total}</span>` : ''}</div>
       <div class="tile-art">${iconFor(p, s.finish)}</div>
       <div class="tile-name">${esc(name)}</div>
+      ${s.loadedFilm && s.outcome === 'purchased' ? `<div class="loaded" title="Loaded film"><i></i>${esc(s.loadedFilm)}</div>` : ''}
       <div class="tile-foot">${testDots(s)}${statusTag(s)}</div>
       ${scoreBar(prog, fails)}
     </a>`;
@@ -169,7 +171,7 @@ function garage() {
     <a class="mrow" href="#/s/${s.sessionId}/overview">
       <span class="frame num">${frame.get(s.sessionId)}</span>
       <span class="mrow-icon">${iconFor(p, s.finish)}</span>
-      <span class="mrow-main"><b>${esc(name)}</b><small class="num">${s.serialNumber ? `No. ${esc(s.serialNumber)}` : fmtDate(s.createdAt)}</small></span>
+      <span class="mrow-main"><b>${esc(name)}</b><small class="num">${s.loadedFilm && s.outcome === 'purchased' ? `<span class="loaded"><i></i>${esc(s.loadedFilm)}</span> · ` : ''}${s.serialNumber ? `No. ${esc(s.serialNumber)}` : fmtDate(s.createdAt)}</small></span>
       <span class="mrow-score">${scoreBar(prog, fails)}<small class="num ${fails ? 'bad' : ''}">${prog ? `${prog.done}/${prog.total}` : ''}</small></span>
     </a>`;
   const render = (items) => (grid ? `<div class="sheet-grid">${items.map(tile).join('')}</div>` : `<div class="manifest">${items.map(row).join('')}</div>`);
@@ -579,6 +581,10 @@ function overview(view, s, p) {
         <label class="field"><span class="label">Where</span>
           <input class="input" data-d="location" value="${esc(s.location || '')}" placeholder="Shop, market…"></label>
       </div>
+      ${s.outcome === 'purchased' ? `
+      <label class="field"><span class="label">Loaded film</span>
+        <input class="input" data-d="loadedFilm" list="film-stocks" value="${esc(s.loadedFilm || '')}" placeholder="Empty · e.g. HP5 Plus" autocomplete="off"></label>
+      <datalist id="film-stocks">${FILM_STOCKS.map((f) => `<option value="${f}">`).join('')}</datalist>` : ''}
       ${p.variants && p.variants.length ? `
       <label class="field"><span class="label">Finder / variant</span>
         <select class="input" data-d="variantNote">
