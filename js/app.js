@@ -81,6 +81,7 @@ const STATUS = {
   passed: ['Skipped', ''],
   in_progress: ['Considering', 'warn'],
 };
+const TOOL_NAMES = { ev: 'EV reference', meter: 'Light meter test' };
 const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['passed', 'Skipped']];
 const FILTERS = [['all', 'All'], ['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped']];
 const inFilter = (s, f) => f === 'all' || (f === 'owned' ? s.outcome === 'purchased' : f === 'skipped' ? s.outcome === 'passed' : s.outcome !== 'purchased' && s.outcome !== 'passed');
@@ -216,7 +217,7 @@ function quick(tab, query) {
   const tabs = [['shutter', 'Shutter', 'shutter'], ['tools', 'Tools', 'tools']];
   if (!tabs.some((t) => t[0] === tab)) tab = 'shutter';
   app.innerHTML = `
-  ${topbar({ back: '/', kicker: 'Quick tools', title: 'Any camera' })}
+  ${tab === 'tools' && TOOL_NAMES[query.get('open')] ? topbar({ back: '/quick/tools', kicker: 'Quick tools', title: TOOL_NAMES[query.get('open')] }) : topbar({ back: '/', kicker: 'Quick tools', title: 'Any camera' })}
   <main class="view" id="tabview"></main>
   <nav class="tabbar two" aria-label="Quick tools">
     ${tabs.map(([k, l, ic]) => `<a href="#/quick/${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
@@ -393,9 +394,10 @@ function workspace(s, tab, opts = {}) {
   const tabs = [['overview', 'Overview', 'note'], ['checklist', 'Checklist', 'list'], ['tools', 'Tools', 'tools']];
   if (!tabs.some((t) => t[0] === tab)) tab = 'overview';
   const prog = checklistProgress(s, p);
+  const sub = tab === 'tools' && opts.query && TOOL_NAMES[opts.query.get('open')];
 
   app.innerHTML = `
-  ${header(s, p)}
+  ${sub ? header(s, p, { back: `/s/${s.sessionId}/tools`, kicker: sub }) : header(s, p)}
   <main class="view" id="tabview"></main>
   <nav class="tabbar" aria-label="Inspection">
     ${tabs.map(([k, l, ic]) => `<a href="#/s/${s.sessionId}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}${k === 'checklist' ? ` <span class="num">${prog.done}/${prog.total}</span>` : ''}</span></a>`).join('')}
