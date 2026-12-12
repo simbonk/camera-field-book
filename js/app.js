@@ -6,6 +6,7 @@ import { renderChecklist, checklistProgress } from './views/checklist.js';
 import { renderShutter } from './views/shutter.js';
 import { renderTools } from './views/tools.js';
 import { renderImporter } from './views/importer.js';
+import { renderEditor } from './views/editor.js';
 
 const app = $('#app');
 let cleanup = null;
@@ -28,6 +29,7 @@ async function route() {
   const [a, b, c] = parts;
   if (!a) return garage();
   if (a === 'new') return b ? setup(decodeURIComponent(b)) : picker();
+  if (a === 'edit' && b) return mount(renderEditor, { id: decodeURIComponent(b), back: query.get('back') });
   if (a === 'import') return mount(renderImporter, { fromId: query.get('from'), back: query.get('back') });
   if (a === 's' && b) {
     const s = store.getSession(b);
@@ -184,7 +186,7 @@ function setup(modelId) {
   const common = (p.quirks || []).filter((q) => q.frequency === 'common').length;
 
   app.innerHTML = `
-  ${topbar({ back: '/new', kicker: 'Step 2 of 2', title: esc(p.name), right: `<a class="btn small" href="#/import?from=${encodeURIComponent(p.id)}&back=new">Customize</a>` })}
+  ${topbar({ back: '/new', kicker: 'Step 2 of 2', title: esc(p.name), right: `<a class="btn small" href="#/edit/${encodeURIComponent(p.id)}?back=setup">Edit</a>` })}
   <main class="view stack">
     <div class="hero">
       <div class="hero-icon" id="hero">${iconFor(p, st.finish)}</div>

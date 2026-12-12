@@ -32,6 +32,7 @@ Updates: the page is fetched network-first (with a 2.5 s fallback to the cached 
 | Field tools: light table, EV reference + meter comparison, loupe with max zoom, contrast, invert, torch, freeze | Done |
 | Light meter: scene EV from a sample photo's EXIF (iPhone and Android) or live via manual exposure (Chrome on Android), suggested shutter/aperture for your film ISO, per-phone calibration offset | Done |
 | BYO-LLM importer: prompt copy, JSON paste, validation, SVG sanitising, live preview, override built-ins + reset | Done |
+| Camera editor: edit basics, add / edit / reorder / delete quirks, replace each finish’s icon (sanitised, live preview), reset to default | Done |
 | Wrap-up: outcome, price paid, notes | Done |
 | Backup / restore of all local data to a JSON file | Done (extra) |
 
@@ -48,7 +49,7 @@ js/exif.js                                EXIF exposure reader for the light met
 js/analysis.js                            Shutter signal analysis (pure functions)
 js/sensors.js, js/capture-worklet.js      Mic + accelerometer capture
 js/store.js, js/db.js                     IndexedDB persistence
-js/views/*.js                             Checklist, Shutter Lab, Slow-mo, Tools, Importer
+js/views/*.js                             Checklist, Shutter Lab, Slow-mo, Tools, Importer, Editor
 ```
 
 ## Privacy and storage

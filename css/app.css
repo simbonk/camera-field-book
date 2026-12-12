@@ -426,3 +426,5 @@ details.specs summary svg { width: 24px; height: 24px; stroke: var(--ink-2); fil
 }
 .check .mini svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; flex: none; }
 .pick { text-decoration: none; color: inherit; display: block; }
+
+.grow-ta { min-height: 96px; field-sizing: content; }
