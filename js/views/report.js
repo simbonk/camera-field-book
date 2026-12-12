@@ -36,8 +36,10 @@ export function buildReportText(s, p, opts = {}) {
   const list = items(s, p);
   const na = list.filter((x) => x.status === 'na').length + ['shutter', 'meter'].filter((k) => verdictOf(s, k) === 'na').length;
   head('Summary');
-  L.push(`${prog.done} of ${prog.total} checks done: ${prog.pass} passed, ${prog.fail} failed, ${na} not applicable.`);
+  // N/A items are left out of the report entirely, counts included.
+  L.push(`${prog.done - na} of ${prog.total - na} checks done: ${prog.pass} passed, ${prog.fail} failed.`);
 
+  if (verdictOf(s, 'shutter') !== 'na') {
   head('Shutter');
   L.push(`Result: ${verdict('shutter')}`);
   for (const t of s.shutterTests || []) {
@@ -45,11 +47,14 @@ export function buildReportText(s, p, opts = {}) {
     L.push(`- Set ${t.dialedSpeed}, measured ${t.measuredSpeed || '–'}${err}${t.method === 'slowmo_video' ? ', slow-mo video' : ', by sound'}${t.cappingDetected ? ', capping seen' : ''}`);
   }
   if (!shutterSummary(s)) L.push('- Not timed.');
+  }
 
+  if (verdictOf(s, 'meter') !== 'na') {
   head('Light meter');
   const me = meterSummary(s);
   L.push(`Result: ${verdict('meter')}`);
   L.push(me ? `- ${me.text}, ${me.ev}` : '- Not compared.');
+  }
 
   const group = (title, st) => {
     const xs = list.filter((x) => x.status === st);
@@ -59,7 +64,6 @@ export function buildReportText(s, p, opts = {}) {
   };
   group('Issues found', 'fail');
   group('Checked and fine', 'pass');
-  group('Not applicable', 'na');
   if (opts.notes !== false && (s.generalNotes || '').trim()) {
     head('Notes');
     L.push(s.generalNotes.trim());
