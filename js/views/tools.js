@@ -188,7 +188,7 @@ async function wakeLock() {
   try { return await navigator.wakeLock?.request('screen'); } catch { return null; }
 }
 
-function lightTable() {
+export function lightTable() {
   const el = document.createElement('div');
   el.className = 'fullscreen';
   el.innerHTML = '<button class="close-x" aria-label="Close light table">×</button><div class="hint-pill">Brightness to max · double-tap to close</div>';
@@ -214,7 +214,7 @@ function lightTable() {
   return close;
 }
 
-function loupe() {
+export function loupe() {
   const el = document.createElement('div');
   el.className = 'loupe';
   el.innerHTML = `

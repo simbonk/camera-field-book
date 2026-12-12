@@ -2,6 +2,7 @@ import { sortQuirks } from '../cameras.js';
 import { UNIVERSAL, UNIVERSAL_COUNT } from '../checklist.js';
 import { esc, $, $$, icon } from '../ui.js';
 import { shutterSummary, meterSummary, TEST_IDS } from '../tests.js';
+import { lightTable, loupe } from './tools.js';
 
 export function checklistProgress(s, p) {
   const ids = [TEST_IDS.shutter, TEST_IDS.meter, ...(p.quirks || []).map((q) => q.id), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
@@ -27,10 +28,10 @@ export function renderChecklist(root, ctx, onChange) {
     const out = [];
     if (/shutter lab|sensor fusion/i.test(t)) out.push(['Shutter test', `${base}/test/shutter?back=checklist`]);
     if (/slow-?mo|240 ?fps/i.test(t)) out.push(['Slow-mo', `${base}/test/shutter?back=checklist&mode=slowmo`]);
-    if (/light table|white screen|bright plain wall|bright surface/i.test(t)) out.push(['Light Table', `${base}/tools?open=light`]);
-    if (/loupe/i.test(t)) out.push(['Loupe', `${base}/tools?open=loupe`]);
+    if (/light table|white screen|bright plain wall|bright surface/i.test(t)) out.push(['Light table', 'overlay:light']);
+    if (/loupe/i.test(t)) out.push(['Loupe', 'overlay:loupe']);
     if (/\bEV\b|meter vs|compare the camera's meter/i.test(t)) out.push(['Light meter test', `${base}/test/meter?back=checklist`]);
-    return out.length ? `<div class="chips">${out.map(([l, h]) => `<a class="chip" href="${h}">${esc(l)} →</a>`).join('')}</div>` : '';
+    return out.length ? `<div class="chips">${out.map(([l, h]) => (h.startsWith('overlay:') ? `<button class="chip" data-overlay="${h.slice(8)}">${esc(l)} →</button>` : `<a class="chip" href="${h}">${esc(l)} →</a>`)).join('')}</div>` : '';
   };
 
   const item = ({ id, title, how, detail, freq, sev, warn, test, sum, run }) => {
@@ -134,4 +135,12 @@ export function renderChecklist(root, ctx, onChange) {
   };
 
   render();
+  // Light table and loupe open over the checklist and close back to the same spot.
+  let closeOverlay = null;
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-overlay]');
+    if (!b) return;
+    closeOverlay = b.dataset.overlay === 'light' ? lightTable() : loupe();
+  });
+  return () => { if (closeOverlay) closeOverlay(); };
 }

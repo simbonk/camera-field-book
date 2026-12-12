@@ -616,3 +616,5 @@ main.view { overflow-x: hidden; }
 .search-in .input { width: 100%; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pick.hidden { display: none; }
+
+button.chip { background: transparent; font-family: inherit; cursor: pointer; }
