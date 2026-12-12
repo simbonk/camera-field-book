@@ -12,7 +12,8 @@ const TAGS = {
 
 export function readExposureExif(buffer) {
   const v = new DataView(buffer);
-  if (v.byteLength < 4 || v.getUint16(0) !== 0xffd8) return null; // not a JPEG
+  if (v.byteLength < 4) return null;
+  if (v.getUint16(0) !== 0xffd8) return scanForExif(v); // HEIC and other containers
   let off = 2;
   while (off + 4 < v.byteLength) {
     const marker = v.getUint16(off);
@@ -20,6 +21,18 @@ export function readExposureExif(buffer) {
     if (marker === 0xffe1 && v.getUint32(off + 4) === 0x45786966) return parseTiff(v, off + 10);
     if ((marker & 0xff00) !== 0xff00 || marker === 0xffda) break;
     off += 2 + len;
+  }
+  return null;
+}
+
+// HEIC keeps EXIF as an item ("Exif\0\0" then a TIFF header); find it without a full box parser.
+function scanForExif(v) {
+  const n = Math.min(v.byteLength - 10, 4 * 1024 * 1024);
+  for (let i = 0; i < n; i++) {
+    if (v.getUint32(i) === 0x45786966 && v.getUint16(i + 4) === 0) {
+      const t = v.getUint32(i + 6);
+      if (t === 0x4d4d002a || t === 0x49492a00) { const r = parseTiff(v, i + 6); if (r && r.ExposureTime) return r; }
+    }
   }
   return null;
 }

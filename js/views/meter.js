@@ -2,7 +2,8 @@
 // the rear camera on browsers that allow manual exposure control (Chrome on Android).
 // Reflected, centre-weighted, and approximate: the calibration offset absorbs each phone's bias.
 import { readExposureExif } from '../exif.js';
-import { esc, $, toast } from '../ui.js';
+import { esc, $, $$, toast } from '../ui.js';
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 import { formatSpeed } from '../analysis.js';
 
 const OFFSET_KEY = 'fb.meterOffset';
@@ -44,11 +45,21 @@ export function mountMeter(host, scenes, onReading) {
         <div class="muted small" id="m-src">Point at the subject and take a reading</div>
       </div>
       <div class="meter-view hidden" id="m-view"><video playsinline muted autoplay></video><div class="spot"></div></div>
+      ${IOS ? `
+      <label class="btn primary block">From Photos<input type="file" accept="image/*" hidden data-act="photo"></label>
+      <p class="muted small" style="margin:0">iPhone: take the shot in the Camera app, then pick it here. Safari removes the exposure data from photos taken inside a web page, but keeps it for photos in your library.</p>` : `
       <div class="grid2">
         <label class="btn primary">Photo<input type="file" accept="image/*" capture="environment" hidden data-act="photo"></label>
         <button class="btn" data-act="live" aria-pressed="false">Live</button>
       </div>
+      <label class="linkbtn small" style="text-align:center">Or pick from your photos<input type="file" accept="image/*" hidden data-act="photo"></label>`}
       <div id="m-msg"></div>
+      <label class="field"><span class="label">No photo? Pick the light</span>
+        <select class="input" data-act="scene">
+          <option value="">Choose the closest scene…</option>
+          ${scenes.map((s) => `<option value="${s.ev}">EV ${s.ev === 7.5 ? '7–8' : s.ev} · ${esc(s.name)}</option>`).join('')}
+        </select>
+      </label>
       <details class="specs">
         <summary class="row"><span class="label grow">Calibration · <span id="m-off" class="num"></span></span><span class="muted small">Adjust</span></summary>
         <div class="stack" style="margin-top:10px">
@@ -82,7 +93,15 @@ export function mountMeter(host, scenes, onReading) {
   const msg = (html, red) => { $('#m-msg', host).innerHTML = html ? `<div class="notice ${red ? 'red' : ''}">${html}</div>` : ''; };
 
   // ----- Sample photo (works on iOS and Android) -----
-  $('[data-act="photo"]', host).addEventListener('change', async (e) => {
+  $('[data-act="scene"]', host).addEventListener('change', (e) => {
+    if (e.target.value === '') return;
+    stopLive(); msg('');
+    raw = Number(e.target.value) - getOffset(); // a scene value is already absolute: cancel the phone offset
+    source = `Estimated from scene · ${e.target.selectedOptions[0].textContent.replace(/^EV [^·]+· /, '')}`;
+    show();
+  });
+
+  $$('[data-act="photo"]', host).forEach((inp) => inp.addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
@@ -92,7 +111,9 @@ export function mountMeter(host, scenes, onReading) {
     try {
       const exif = readExposureExif(await file.arrayBuffer());
       if (!exif || !exif.ExposureTime || !exif.FNumber || !exif.ISO) {
-        msg('This photo carries no exposure data, so it cannot be metered. Take it with the camera button here rather than picking an edited or shared image.', true);
+        msg(IOS
+          ? 'This photo carries no exposure data. Take the shot in the iPhone Camera app, then pick it with From Photos. Or choose the light from the list below.'
+          : 'This photo carries no exposure data, so it cannot be metered. Try the camera button, a fresh photo from your library, or choose the light from the list below.', true);
         return;
       }
       url = URL.createObjectURL(file);
@@ -109,7 +130,7 @@ export function mountMeter(host, scenes, onReading) {
     } finally {
       if (url) URL.revokeObjectURL(url);
     }
-  });
+  }));
 
   // ----- Live meter (needs manual exposure control) -----
   async function startLive() {
@@ -131,7 +152,7 @@ export function mountMeter(host, scenes, onReading) {
     const video = $('#m-view video', host);
     video.srcObject = stream;
     $('#m-view', host).classList.remove('hidden');
-    $('[data-act="live"]', host).setAttribute('aria-pressed', 'true');
+    $('[data-act="live"]', host)?.setAttribute('aria-pressed', 'true');
 
     const tMin = caps.exposureTime.min; const tMax = caps.exposureTime.max; // units of 100 µs
     const isoCaps = caps.iso || null;
@@ -166,9 +187,9 @@ export function mountMeter(host, scenes, onReading) {
     live.stream.getTracks().forEach((tr) => tr.stop());
     live = null;
     $('#m-view', host).classList.add('hidden');
-    $('[data-act="live"]', host).setAttribute('aria-pressed', 'false');
+    $('[data-act="live"]', host)?.setAttribute('aria-pressed', 'false');
   }
-  $('[data-act="live"]', host).addEventListener('click', () => (live ? stopLive() : startLive()));
+  $('[data-act="live"]', host)?.addEventListener('click', () => (live ? stopLive() : startLive()));
 
   // ----- Calibration -----
   host.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
