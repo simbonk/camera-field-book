@@ -780,3 +780,9 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 .report-text { min-height: 55vh; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--ink-2); }
 .switch input { width: 22px; height: 22px; accent-color: var(--ink); }
+
+/* Film suggestions (our own list; iOS Home Screen apps ignore datalist) */
+.suggest { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
+.suggest button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font-size: 14px; }
+.suggest button svg { width: 14px; height: 14px; stroke: var(--ink-3); fill: none; stroke-width: 1.5; }
+.suggest button:active { background: var(--panel-2); }

@@ -22,11 +22,19 @@ export function isoFor(stock) {
 }
 
 // Film names used before come first, then common stocks; no duplicates by spelling.
-export function filmSuggestions() {
+// Every film name used before: the remembered list, every roll in every camera, and
+// the older single loaded-film field.
+function usedFilms() {
   let used = [];
   try { used = JSON.parse(localStorage.getItem('fb.films') || '[]'); } catch {}
-  for (const s of store.getSessions()) for (const r of s.rolls || []) used.push(r.stock);
-  used = used.concat(store.getSessions().map((s) => s.loadedFilm).filter(Boolean));
+  for (const s of store.getSessions()) {
+    for (const r of s.rolls || []) if (r.stock) used.push(r.stock);
+    if (s.loadedFilm) used.push(s.loadedFilm);
+  }
+  return used.map((f) => String(f).trim()).filter(Boolean);
+}
+export function filmSuggestions() {
+  const used = usedFilms();
   const seen = new Set(); const out = [];
   for (const f of [...used, ...FILM_STOCKS]) { const k = String(f || '').trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push(String(f).trim()); } }
   return out;
@@ -40,6 +48,37 @@ export function rememberFilm(name) {
     localStorage.setItem('fb.films', JSON.stringify([canon, ...used].slice(0, 40)));
   } catch {}
   return canon;
+}
+
+// Our own suggestion list under a film field. iOS ignores <datalist> in Home Screen apps,
+// so this matches anywhere in the name, ignores case, and puts films you've used first.
+function attachSuggest(input) {
+  const box = document.createElement('div');
+  box.className = 'suggest hidden';
+  input.parentNode.insertAdjacentElement('afterend', box);
+  let usedSet = null;
+  const show = () => {
+    const all = filmSuggestions();
+    if (!usedSet) usedSet = new Set(usedFilms().map((f) => f.toLowerCase()));
+    const q = input.value.trim().toLowerCase();
+    const hits = all.filter((f) => !q || f.toLowerCase().includes(q)).filter((f) => f.toLowerCase() !== q);
+    hits.sort((a, b) => (Number(!a.toLowerCase().startsWith(q)) - Number(!b.toLowerCase().startsWith(q))) || (Number(!usedSet.has(a.toLowerCase())) - Number(!usedSet.has(b.toLowerCase()))));
+    const top = (q ? hits : hits.filter((f) => usedSet.has(f.toLowerCase())).concat(hits.filter((f) => !usedSet.has(f.toLowerCase())))).slice(0, 6);
+    box.innerHTML = top.map((f) => `<button type="button" data-pick="${esc(f)}">${usedSet.has(f.toLowerCase()) ? icon('roll') : ''}<span>${esc(f)}</span></button>`).join('');
+    box.classList.toggle('hidden', !top.length);
+  };
+  input.addEventListener('input', show);
+  input.addEventListener('focus', show);
+  input.addEventListener('blur', () => setTimeout(() => box.classList.add('hidden'), 150));
+  // pointerdown keeps focus logic simple: pick before the blur hides the list
+  box.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    e.preventDefault();
+    input.value = b.dataset.pick;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    box.classList.add('hidden');
+  });
 }
 
 // Older inspections only have loadedFilm: turn it into a roll once.
@@ -95,7 +134,6 @@ function formSheet(title, fields, { save, remove }) {
     : f.type === 'textarea' ? `<textarea class="input" data-k="${f.k}" rows="2" placeholder="${esc(f.placeholder || '')}">${esc(f.value || '')}</textarea>`
       : `<input class="input" data-k="${f.k}" type="${f.type || 'text'}" value="${esc(f.value ?? '')}" placeholder="${esc(f.placeholder || '')}" ${f.attrs || ''}>`}</label>`).join('')}
       </div>
-      <datalist id="roll-stocks">${filmSuggestions().map((f) => `<option value="${esc(f)}">`).join('')}</datalist>
       <button class="btn primary block" data-save>Save</button>
       ${remove ? '<button class="btn block danger-soft" data-remove>Delete this roll</button>' : ''}
     </div>`;
@@ -104,6 +142,7 @@ function formSheet(title, fields, { save, remove }) {
   const close = () => { back.classList.remove('open'); setTimeout(() => back.parentNode && back.parentNode.removeChild(back), 200); };
   back.addEventListener('click', (e) => { if (e.target === back) close(); });
   $('[data-x]', back).addEventListener('click', close);
+  $$('[data-suggest]', back).forEach(attachSuggest);
   const vals = () => Object.fromEntries($$('[data-k]', back).map((el) => [el.dataset.k, el.value.trim()]));
   $('[data-save]', back).addEventListener('click', async () => { if ((await save(vals(), back)) !== false) close(); });
   $('[data-remove]', back)?.addEventListener('click', async () => { if (confirm('Delete this roll from the history?')) { await remove(); close(); } });
@@ -114,7 +153,7 @@ export function bindRolls(root, s, redraw) {
   const done = async (msg) => { sync(s); await store.saveSession(s); toast(msg); redraw(); };
   $('[data-roll="load"]', root)?.addEventListener('click', () => {
     const { back } = formSheet('Load film', [
-      { k: 'stock', label: 'Film', wide: true, placeholder: 'Start typing, e.g. Gold', attrs: 'list="roll-stocks" autocomplete="off" autocapitalize="words"' },
+      { k: 'stock', label: 'Film', wide: true, placeholder: 'Start typing, e.g. Gold', attrs: 'data-suggest autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"' },
       { k: 'iso', label: 'ISO', type: 'number', attrs: 'inputmode="numeric"' },
       { k: 'push', label: 'Rated', type: 'select', value: 0, options: PUSH },
       { k: 'loadedAt', label: 'Loaded', type: 'date', value: today() },
@@ -151,7 +190,7 @@ export function bindRolls(root, s, redraw) {
     const r = s.rolls.find((x) => x.id === b.dataset.rollEdit);
     if (!r) return;
     formSheet(r.stock, [
-      { k: 'stock', label: 'Film', wide: true, value: r.stock, attrs: 'list="roll-stocks" autocomplete="off"' },
+      { k: 'stock', label: 'Film', wide: true, value: r.stock, attrs: 'data-suggest autocomplete="off" autocorrect="off" spellcheck="false"' },
       { k: 'iso', label: 'ISO', type: 'number', value: r.iso ?? '', attrs: 'inputmode="numeric"' },
       { k: 'push', label: 'Rated', type: 'select', value: r.push || 0, options: PUSH },
       { k: 'loadedAt', label: 'Loaded', type: 'date', value: (r.loadedAt || '').slice(0, 10) },
