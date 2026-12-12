@@ -354,11 +354,19 @@ function quick(tab, query) {
 function help(query) {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // iOS 26 Safari reports an older OS version, so one set of steps covers both layouts.
+  // Small drawings of Safari's own buttons, so each step shows what to look for.
+  const sk = (d) => `<svg class="ico-inline" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const SAF = {
+    menu: sk('<path d="M5 7h14M5 12h11M5 17h7"/>'),
+    dots: sk('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'),
+    share: sk('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M8.5 10H6.5v10h11V10h-2"/>'),
+    add: sk('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'),
+  };
   const iosSteps = `
       <ol class="steps">
         <li>Open Field Book in <b>Safari</b>.</li>
-        <li>Tap the <b>menu</b> button at the left of the address bar (three lines, or <b>•••</b> on some layouts), then tap <b>Share</b>. On iOS 18 and earlier, tap the <b>Share</b> button (the square with an arrow) in the toolbar instead.</li>
-        <li>Tap <b>View More</b> if you see it, then scroll down and tap <b>Add to Home Screen</b>.</li>
+        <li>Tap the menu button ${SAF.menu} at the left of the address bar (some layouts show ${SAF.dots} instead), then tap <b>Share</b> ${SAF.share}. On iOS 18 and earlier, tap the ${SAF.share} <b>Share</b> button in the toolbar instead.</li>
+        <li>Tap <b>View More</b> if you see it, then scroll down and tap ${SAF.add} <b>Add to Home Screen</b>.</li>
         <li>Leave <b>Open as Web App</b> on if it's shown, then tap <b>Add</b>.</li>
       </ol>`;
   const sec = (id, title, body, open = false) => `
@@ -421,7 +429,7 @@ function help(query) {
       ${iosSteps}
       <div class="label ink steps-head">Android · Chrome${!ios && !isStandalone() ? ' · likely this device' : ''}</div>
       <ol class="steps">
-        <li>Tap the <b>⋮</b> menu at the top right.</li>
+        <li>Tap the ${sk('<circle cx="12" cy="6" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18" r="1.3"/>')} menu at the top right.</li>
         <li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li>
       </ol>
       ${isStandalone() ? '</details>' : ''}
