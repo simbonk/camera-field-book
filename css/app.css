@@ -712,3 +712,19 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 .loaded i { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
 .tile .loaded { margin-top: 3px; }
 .tile-foot { margin-top: auto; padding-top: 6px; }
+
+/* Sort dropdown */
+.sort-wrap { position: relative; }
+.sort-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 190px; padding: 8px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.sort-menu .label { display: block; padding: 4px 8px 6px; }
+.sort-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 8px; background: transparent; border: 0; border-radius: 6px; color: var(--ink-2); font-size: 15px; text-align: left; }
+.sort-menu button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.sort-menu button:active { background: var(--panel); }
+.sort-menu svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
+.topbar-row .iconbtn + .iconbtn, .topbar-row .sort-wrap + .iconbtn { margin-left: -6px; }
+/* Home header: wordmark plus three icons must fit a 375px phone */
+.topbar-row:has(.sort-wrap) { gap: 2px; }
+.topbar-row:has(.sort-wrap) .wordmark h1 { letter-spacing: .22em; white-space: nowrap; overflow: visible; }
+.topbar-row:has(.sort-wrap) .wordmark { gap: 8px; }
+.topbar-row:has(.sort-wrap) .wordmark .rl { width: 16px; }
+.topbar-row:has(.sort-wrap) .iconbtn { width: 44px; }

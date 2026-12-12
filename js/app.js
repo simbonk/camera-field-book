@@ -99,7 +99,7 @@ const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['pass
 const FILTERS = [['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped'], ['all', 'All']];
 const FILM_STOCKS = ['Portra 160', 'Portra 400', 'Portra 800', 'Ektar 100', 'Gold 200', 'UltraMax 400', 'ColorPlus 200', 'Ektachrome E100', 'Tri-X 400', 'T-Max 100', 'T-Max 400', 'HP5 Plus', 'FP4 Plus', 'Delta 100', 'Delta 400', 'Delta 3200', 'Pan F Plus 50', 'XP2 Super', 'Fomapan 100', 'Fomapan 400', 'Ilford Pan 400', 'Kentmere 400', 'CineStill 800T', 'CineStill 400D', 'Lomo 400', 'Velvia 50', 'Provia 100F'];
 const SHELVES = [['top', 'Top shelf'], ['middle', 'Middle shelf'], ['bottom', 'Bottom shelf']];
-const SORTS = [['shelf', 'Shelf'], ['newest', 'Newest'], ['name', 'Name'], ['score', 'Score']];
+const SORTS = [['shelf', 'Shelf'], ['newest', 'Newest first'], ['name', 'Name A–Z']];
 
 // Viewfinder-style segmented bar: lit segments for checks done; red when anything failed.
 function scoreBar(prog, fails) {
@@ -146,7 +146,6 @@ function garage() {
   const sorters = {
     newest: byNewest,
     name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) || byNewest(a, b),
-    score: (a, b) => (b.pct - a.pct) || (a.fails - b.fails) || byNewest(a, b),
     shelf: (a, b) => ((rank[a.s.shelf] ?? 3) - (rank[b.s.shelf] ?? 3)) || byNewest(a, b),
   };
   const sort = sorters[ui.garageSort] ? ui.garageSort : 'shelf';
@@ -185,6 +184,13 @@ function garage() {
   <header class="topbar">
     <div class="topbar-row">
       <div class="title wordmark"><h1>Field&nbsp;Book</h1><span class="rl"></span></div>
+      <div class="sort-wrap">
+        <button class="iconbtn" data-act="sort" aria-label="Sort: ${SORTS.find((x) => x[0] === sort)[1]}" aria-haspopup="menu" aria-expanded="false">${icon('sort')}</button>
+        <div class="sort-menu hidden" role="menu">
+          <span class="label">Sort by</span>
+          ${SORTS.map(([k, l]) => `<button role="menuitemradio" data-sort="${k}" aria-checked="${sort === k}">${l}${sort === k ? icon('check') : ''}</button>`).join('')}
+        </div>
+      </div>
       <button class="iconbtn" data-act="view" aria-label="${grid ? 'Show as list' : 'Show as grid'}">${icon(grid ? 'rows' : 'grid')}</button>
       <button class="iconbtn" data-act="menu" aria-label="Menu" aria-haspopup="dialog">${icon('more')}</button>
     </div>
@@ -198,7 +204,6 @@ function garage() {
       <div class="small"><b>Back up your inspections.</b> ${due.last ? `${due.pending} inspection${due.pending === 1 ? '' : 's'} changed since your last backup on ${fmtDate(due.last)}.` : `You have ${due.pending} inspection${due.pending === 1 ? '' : 's'} and no backup yet.`} If the phone clears website data, a backup file is the only copy.</div>
       <div class="row"><button class="btn small primary" data-act="backup">${icon('download')} Back up</button><button class="btn small" data-act="snooze">Not now</button></div>
     </div>` : ''}
-    ${list.length > 1 ? `<div class="sortbar" role="group" aria-label="Sort"><span class="label">Sort</span>${SORTS.map(([k, l]) => `<button data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}</div>` : ''}
     ${list.length ? body : `
         <div class="empty">
           ${iconFor(store.getProfile('nikon-f3'), 'black')}
@@ -208,7 +213,14 @@ function garage() {
   <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} New inspection</a></div>`;
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
-  $$('[data-sort]', app).forEach((b) => b.addEventListener('click', () => { ui.garageSort = b.dataset.sort; setPref('sort', ui.garageSort); garage(); }));
+  const sortBtn = $('[data-act="sort"]', app); const sortMenu = $('.sort-menu', app);
+  const closeSort = (e) => { if (e && e.target.closest('.sort-wrap')) return; sortMenu.classList.add('hidden'); sortBtn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', closeSort, true); };
+  sortBtn.addEventListener('click', () => {
+    const open = sortMenu.classList.toggle('hidden') === false;
+    sortBtn.setAttribute('aria-expanded', String(open));
+    if (open) setTimeout(() => document.addEventListener('click', closeSort, true));
+  });
+  $$('[data-sort]', app).forEach((b) => b.addEventListener('click', () => { ui.garageSort = b.dataset.sort; setPref('sort', ui.garageSort); document.removeEventListener('click', closeSort, true); garage(); }));
   $('[data-act="view"]', app).addEventListener('click', () => { ui.garageView = grid ? 'list' : 'grid'; setPref('view', ui.garageView); garage(); });
   $('[data-act="menu"]', app).addEventListener('click', openMenu);
   $('[data-act="backup"]', app)?.addEventListener('click', () => backUp().then(garage));
@@ -343,7 +355,7 @@ function help(query) {
         <li>Work down the <b>Checklist</b>. Mark each item <b>Pass</b>, <b>Fail</b> or <b>N/A</b> (when it doesn't apply to this camera). Use the pencil to add a note.</li>
         <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes.</li>
       </ol>
-      <p style="margin:0">On Home, switch between the contact sheet and the list with the button beside •••, and sort by shelf, newest, name or score. The bar under each camera fills as you work through its checks and turns red at the end if anything failed; the S and M dots show the shutter and meter results.</p>
+      <p style="margin:0">On Home, switch between the contact sheet and the list with the button beside •••, and use the sort button to order by shelf, newest or name. The bar under each camera shows how far through its checklist you are: it turns green when every check is done, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
       <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
     `, s0 === 'start' || (!s0 && !store.getSessions().length))}
 
