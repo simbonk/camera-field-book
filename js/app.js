@@ -184,14 +184,6 @@ function garage() {
   <header class="topbar">
     <div class="topbar-row">
       <div class="title wordmark"><h1>Field&nbsp;Book</h1><span class="rl"></span></div>
-      <div class="sort-wrap">
-        <button class="iconbtn" data-act="sort" aria-label="Sort: ${SORTS.find((x) => x[0] === sort)[1]}" aria-haspopup="menu" aria-expanded="false">${icon('sort')}</button>
-        <div class="sort-menu hidden" role="menu">
-          <span class="label">Sort by</span>
-          ${SORTS.map(([k, l]) => `<button role="menuitemradio" data-sort="${k}" aria-checked="${sort === k}">${l}${sort === k ? icon('check') : ''}</button>`).join('')}
-        </div>
-      </div>
-      <button class="iconbtn" data-act="view" aria-label="${grid ? 'Show as list' : 'Show as grid'}">${icon(grid ? 'rows' : 'grid')}</button>
       <button class="iconbtn" data-act="menu" aria-label="Menu" aria-haspopup="dialog">${icon('more')}</button>
     </div>
     <div class="filters" role="group" aria-label="Filter">
@@ -204,6 +196,17 @@ function garage() {
       <div class="small"><b>Back up your inspections.</b> ${due.last ? `${due.pending} inspection${due.pending === 1 ? '' : 's'} changed since your last backup on ${fmtDate(due.last)}.` : `You have ${due.pending} inspection${due.pending === 1 ? '' : 's'} and no backup yet.`} If the phone clears website data, a backup file is the only copy.</div>
       <div class="row"><button class="btn small primary" data-act="backup">${icon('download')} Back up</button><button class="btn small" data-act="snooze">Not now</button></div>
     </div>` : ''}
+    ${list.length ? `<div class="viewbar">
+      <span class="label">${list.length} camera${list.length === 1 ? '' : 's'} · ${SORTS.find((x) => x[0] === sort)[1]}</span>
+      <div class="sort-wrap">
+        <button class="iconbtn" data-act="sort" aria-label="Sort: ${SORTS.find((x) => x[0] === sort)[1]}" aria-haspopup="menu" aria-expanded="false">${icon('sort')}</button>
+        <div class="sort-menu hidden" role="menu">
+          <span class="label">Sort by</span>
+          ${SORTS.map(([k, l]) => `<button role="menuitemradio" data-sort="${k}" aria-checked="${sort === k}">${l}${sort === k ? icon('check') : ''}</button>`).join('')}
+        </div>
+      </div>
+      <button class="iconbtn" data-act="view" aria-label="${grid ? 'Show as list' : 'Show as grid'}">${icon(grid ? 'rows' : 'grid')}</button>
+    </div>` : ''}
     ${list.length ? body : `
         <div class="empty">
           ${iconFor(store.getProfile('nikon-f3'), 'black')}
@@ -215,13 +218,13 @@ function garage() {
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
   const sortBtn = $('[data-act="sort"]', app); const sortMenu = $('.sort-menu', app);
   const closeSort = (e) => { if (e && e.target.closest('.sort-wrap')) return; sortMenu.classList.add('hidden'); sortBtn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', closeSort, true); };
-  sortBtn.addEventListener('click', () => {
+  sortBtn?.addEventListener('click', () => {
     const open = sortMenu.classList.toggle('hidden') === false;
     sortBtn.setAttribute('aria-expanded', String(open));
     if (open) setTimeout(() => document.addEventListener('click', closeSort, true));
   });
   $$('[data-sort]', app).forEach((b) => b.addEventListener('click', () => { ui.garageSort = b.dataset.sort; setPref('sort', ui.garageSort); document.removeEventListener('click', closeSort, true); garage(); }));
-  $('[data-act="view"]', app).addEventListener('click', () => { ui.garageView = grid ? 'list' : 'grid'; setPref('view', ui.garageView); garage(); });
+  $('[data-act="view"]', app)?.addEventListener('click', () => { ui.garageView = grid ? 'list' : 'grid'; setPref('view', ui.garageView); garage(); });
   $('[data-act="menu"]', app).addEventListener('click', openMenu);
   $('[data-act="backup"]', app)?.addEventListener('click', () => backUp().then(garage));
   $('[data-act="snooze"]', app)?.addEventListener('click', () => { store.snoozeBackup(30); garage(); });
