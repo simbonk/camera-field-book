@@ -151,7 +151,7 @@ function garage() {
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
   $('[data-act="menu"]', app).addEventListener('click', openMenu);
   $('[data-act="backup"]', app)?.addEventListener('click', () => backUp().then(garage));
-  $('[data-act="snooze"]', app)?.addEventListener('click', () => { store.snoozeBackup(3); garage(); });
+  $('[data-act="snooze"]', app)?.addEventListener('click', () => { store.snoozeBackup(30); garage(); });
 }
 
 // Save every inspection and custom camera to one JSON file.
@@ -329,7 +329,7 @@ function help(query) {
 
     ${sec('data', 'Your data and backups', `
       <p style="margin:0">Everything stays on this phone: there is no account and nothing is uploaded. Field Book counts anonymous visits to see which screens are used, without camera details or ids.</p>
-      <p style="margin:0">The phone can clear website data. Safari may do it after about a week without a visit (the Home Screen app is exempt), and deleting the Home Screen app always does. Tap <b>Back up</b> in the ••• menu to save a file. Use <b>Restore</b> to load it on a new phone or after reinstalling. Field Book reminds you when there are changes you haven't backed up.</p>
+      <p style="margin:0">The phone can clear website data. Safari may do it after about a week without a visit (the Home Screen app is exempt), and deleting the Home Screen app always does. Tap <b>Back up</b> in the ••• menu to save a file. Use <b>Restore</b> to load it on a new phone or after reinstalling. Field Book reminds you once a year if there are changes you haven't backed up.</p>
     `, s0 === 'data')}
 
     ${sec('issues', 'Report an issue', `

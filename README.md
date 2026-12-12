@@ -28,7 +28,7 @@ The Home Screen app keeps its own data, separate from the browser tab. If you st
 - **Light meter test.** Upload a photo taken in the phone's Camera app. Field Book reads its exposure data and works out the scene's brightness (EV), then suggests linked ISO, aperture and shutter settings to compare against the camera's meter. Readings can be saved to the inspection.
 - **Quick tools.** The shutter test and other tools for any camera, without starting an inspection.
 - **Your own cameras.** Copy a prompt into any AI chat (ChatGPT, Gemini, Claude) and paste its reply back. Field Book checks it and adds the camera with its known faults and an icon. Any camera's faults and icon can be edited, built-ins can be reset, and cameras you added can be deleted.
-- **Backup and restore.** Everything goes into one JSON file. The app reminds you when there are changes you haven't backed up.
+- **Backup and restore.** Everything goes into one JSON file. The app reminds you once a year if there are changes you haven't backed up.
 
 ## Privacy
 

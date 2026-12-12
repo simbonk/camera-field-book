@@ -11,7 +11,7 @@ const touch = () => lsSet(LS.changed, new Date().toISOString());
 export const lastBackup = () => lsGet(LS.backup);
 export function markBackedUp() { lsSet(LS.backup, new Date().toISOString()); lsSet(LS.snooze, ''); }
 export function snoozeBackup(days = 3) { lsSet(LS.snooze, new Date(Date.now() + days * 864e5).toISOString()); }
-// Ask for a backup when there are changes since the last one and it has been a while.
+// Ask for a backup once a year: changes since the last backup (or since the first inspection) and 365 days passed.
 export function backupDue() {
   if (!sessions.length) return null;
   const last = lsGet(LS.backup);
@@ -22,7 +22,7 @@ export function backupDue() {
   const since = last || sessions.reduce((m, s) => (s.createdAt < m ? s.createdAt : m), sessions[0].createdAt);
   const days = (Date.now() - new Date(since)) / 864e5;
   const pending = last ? sessions.filter((s) => (s.updatedAt || s.createdAt) > last).length : sessions.length;
-  if (days >= 7 || (!last && sessions.length >= 3)) return { last, pending, days: Math.floor(days) };
+  if (days >= 365) return { last, pending, days: Math.floor(days) };
   return null;
 }
 let sessions = [];
