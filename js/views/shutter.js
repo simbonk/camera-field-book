@@ -17,7 +17,7 @@ export function renderShutter(root, ctx) {
     root.innerHTML = `
       <div class="seg" role="group" aria-label="Test method">
         <button data-mode="live" aria-pressed="${state.mode === 'live'}">Microphone</button>
-        <button data-mode="slowmo" aria-pressed="${state.mode === 'slowmo'}">Slow-mo video</button>
+        <button data-mode="slowmo" aria-pressed="${state.mode === 'slowmo'}">Slow-mo video<sup class="exp-star">*</sup></button>
       </div>
       <div id="mode" style="margin-top:14px"></div>
       <div id="results" class="section"></div>`;

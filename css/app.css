@@ -786,3 +786,7 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 .suggest button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 19px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font-size: 14px; }
 .suggest button svg { width: 14px; height: 14px; stroke: var(--ink-3); fill: none; stroke-width: 1.5; }
 .suggest button:active { background: var(--panel-2); }
+
+/* Experimental marker (slow-mo video) */
+.exp-star { color: var(--red); font-weight: 600; margin-left: 2px; }
+.exp-note { margin: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--ink-3); }

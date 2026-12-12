@@ -372,7 +372,7 @@ function help(query) {
     ${sec('shutter', 'Shutter test', `
       <p style="margin:0">Open it from Checklist item 1, the Overview or the Tools tab. There are two ways to time the shutter:</p>
       <p style="margin:0"><b>Microphone.</b> Choose a speed, set the camera to it and wind on. Tap <b>Ready</b>, stay quiet for a moment, and fire once when it says <b>Fire the shutter now</b>. It records that one firing, then stops. Use <b>Stop</b> to cancel. 1s to 1/30 are the most reliable; 1/60 is a rough check only.</p>
-      <p style="margin:0"><b>Slow-mo video</b> (for faster speeds and curtain checks). Remove the lens, open the back, point the camera at a bright, even light, and film one firing in your phone's Slo-Mo mode. Choose the clip and the app counts the frames of light. It also compares the left, centre and right of the gate to spot capping.</p>
+      <p style="margin:0"><b>Slow-mo video</b><sup class="exp-star">*</sup> (experimental, for faster speeds and curtain checks). Remove the lens, open the back, point the camera at a bright, even light, and film one firing in your phone's Slo-Mo mode. Choose the clip and the app counts the frames of light. It also compares the left, centre and right of the gate to spot capping. It has not been tested widely yet, so treat odd results with caution.</p>
       <p style="margin:0">Within ⅓ stop is good and within ⅔ stop is usable. Anything further out, or capping, suggests a fail. The verdict fills itself in from your results, and you can change it to Pass, Fail or N/A yourself.</p>
     `, s0 === 'shutter')}
 

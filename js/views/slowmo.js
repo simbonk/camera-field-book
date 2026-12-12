@@ -25,6 +25,7 @@ export function renderSlowmo(root, ctx, onSaved) {
   const render = () => {
     const frameMs = 1000 / st.fps;
     root.innerHTML = `
+      <p class="exp-note"><span class="exp-star">*</span> Experimental. Slow-mo timing has not been tested on many phones or cameras yet, so check odd results against the Microphone method.</p>
       ${howto('slowmo', 'How to film it', 'Lens off · bright light · Slo-Mo · fire', `
         <ol class="steps" style="margin-top:12px">
           <li>Open the camera back and remove the lens.</li>
