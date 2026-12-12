@@ -164,6 +164,13 @@ function openMenu() {
         <label class="btn small">Restore<input type="file" accept="application/json" data-act="restore" hidden></label>
       </div>
       <p class="muted small" style="margin:8px 0 0">Everything stays on this device. Back up before deleting the app or clearing Safari data.</p>
+      <span class="label" style="margin-top:18px;display:block">Share Field Book</span>
+      <div class="share-box">
+        <img src="icons/share-qr.svg" alt="QR code for camera-field-book.vercel.app" class="qr">
+        <div class="small num">camera-field-book.vercel.app</div>
+        <div class="muted small">Point another phone's camera at the code.</div>
+        ${navigator.share ? '<button class="btn small" data-act="share">Share link</button>' : ''}
+      </div>
       <button class="btn block" data-act="close" style="margin-top:14px">Close</button>
     </div>`;
   document.body.append(back);
@@ -171,6 +178,7 @@ function openMenu() {
   const close = () => { back.classList.remove('open'); setTimeout(() => back.parentNode && back.parentNode.removeChild(back), 200); };
   back.addEventListener('click', (e) => { if (e.target === back) close(); });
   $('[data-act="close"]', back).addEventListener('click', close);
+  $('[data-act="share"]', back)?.addEventListener('click', () => navigator.share({ title: 'Field Book', url: 'https://camera-field-book.vercel.app' }).catch(() => {}));
   $$('a', back).forEach((x) => x.addEventListener('click', close));
   $('[data-act="export"]', back).addEventListener('click', async () => {
     const data = await store.exportAll();
@@ -247,13 +255,6 @@ function help(query) {
       </ol>
       <p class="muted small" style="margin:0">The Home Screen app keeps its own data, separate from Safari. Deleting the app deletes its inspections, so back up from the menu first.</p>
     </section>
-    <section class="panel stack" style="align-items:center;text-align:center">
-      <span class="label">Share Field Book</span>
-      <img src="icons/share-qr.svg" alt="QR code for camera-field-book.vercel.app" class="qr">
-      <div class="small num">camera-field-book.vercel.app</div>
-      <p class="muted small" style="margin:0">Point another phone's camera at the code to open the app.</p>
-      ${navigator.share ? '<button class="btn small" data-act="share">Share link</button>' : ''}
-    </section>
     <section class="panel stack">
       <span class="label">Shutter test</span>
       <p class="small" style="margin:0">Microphone only. In a quiet spot, set the speed, wind on, tap Ready, wait for "Fire now", then fire once. It records that one firing and stops. Slow speeds (1s to 1/30) are the most reliable; 1/60 is a reference only.</p>
@@ -268,7 +269,6 @@ function help(query) {
     </section>
   </main>`;
   if (query.get('s') === 'install') $('#install', app).scrollIntoView();
-  $('[data-act="share"]', app)?.addEventListener('click', () => navigator.share({ title: 'Field Book', url: 'https://camera-field-book.vercel.app' }).catch(() => {}));
 }
 
 // ---------- New inspection, step 1: pick a camera ----------

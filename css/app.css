@@ -548,3 +548,5 @@ img, svg { -webkit-user-drag: none; }
 main.view { overflow-x: hidden; }
 .card .batt span { white-space: normal; }
 .qr { width: 200px; height: 200px; image-rendering: pixelated; border-radius: 6px; }
+.share-box { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin-top: 10px; }
+.share-box .qr { width: 168px; height: 168px; }
