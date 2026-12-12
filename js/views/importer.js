@@ -31,7 +31,18 @@ Return ONLY a single valid JSON object (no markdown fences, no commentary) match
   ]
 }
 
-SVG rules: clean flat-vector front view of the body matching the camera's real silhouette (distinct prism shape, dials, grip, lens mount ring), viewBox exactly "0 0 120 80", crisp 1.5px strokes, no <script>, no event attributes, no <foreignObject>, no external references, no text or logos. Include one SVG string per finish listed in availableFinishes. The icon is shown on a near-black background, so use light strokes on black finishes.
+SVG style (match the app's existing icon set exactly):
+- Front view of the body, viewBox exactly "0 0 120 80", flat filled shapes only (no gradients, filters, text, logos, images or external references), no <script>, no event attributes, no <foreignObject>.
+- Outlines: stroke #101113 on black parts and #1a1b1d on silver parts, stroke-width 1 to 1.5, stroke-linejoin round.
+- Main body: a rounded rect around x 16 to 104, y 26 to 72 (taller bodies may reach y 77), leatherette fill #18191b.
+- Top plate: a band about 9 to 10 units tall at the top of the body; bottom plate about 5 units tall. Black finish fill #26282c / #27292d; silver-black finish fill #d8d5ce.
+- Finder / prism: centred above the body (roughly y 5 to 26), shaped like the real finder (pointed, boxy, rounded hump, etc.), with a dark window rect (#141517 to #18191b) on its face. Silver prism fill #dcd9d2, black prism fill #232528 to #26282c.
+- Dials: small rects on top of the body on both sides (fill #2a2c30 black, #d8d5ce silver), placed where the real dials sit. The front view is mirrored: the grip, shutter dial and advance lever are on the LEFT of the drawing.
+- Grip (if the camera has one): a slightly lighter panel (#222428 to #24272c) on the left of the body.
+- Lens mount: three concentric circles near (60, 50): r about 18 fill #cfd2d6, r about 14.5 fill #858990, r about 12 fill #111214, plus a 1.1 radius index dot (#1a1b1d) at the top of the mount.
+- Self-timer or stop-down lever: a small circle at about (34, 46) with a short vertical line below it.
+- Accents: at most one or two small coloured marks, only where the real camera has them (for example a red grip stripe #d92b2b).
+Include one SVG string per finish listed in availableFinishes, using single quotes for attributes inside the SVG.
 
 For quirks, research real-world repair and buyer issues for ${n} and sort them from most common to rarest using "frequency": "common" | "moderate" | "rare" and "severity": "high" | "medium" | "low". Each quirk must include a concrete, physical howToTest instruction a buyer can perform in 30 seconds without film. Give 4 to 8 quirks.`;
 }
