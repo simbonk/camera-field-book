@@ -8,6 +8,8 @@ import { renderTools } from './views/tools.js';
 import { renderImporter } from './views/importer.js';
 import { renderEditor } from './views/editor.js';
 import { shutterSummary, meterSummary, autoVerdict, verdictOf, TEST_IDS } from './tests.js';
+import { rollsHTML, bindRolls, rememberFilm } from './views/rolls.js';
+import { drawReport, reportFileName } from './views/report.js';
 
 const app = $('#app');
 let cleanup = null;
@@ -64,6 +66,7 @@ async function route() {
     const s = store.getSession(b);
     if (!s) return go('/');
     if (c === 'wrap') return go(`/s/${s.sessionId}/overview`);
+    if (c === 'report') return reportScreen(s);
     if (c === 'test') return testScreen(s, parts[3] === 'meter' ? 'meter' : 'shutter', query);
     return workspace(s, c || 'overview', { query });
   }
@@ -97,27 +100,9 @@ const STATUS = {
 const TOOL_NAMES = { ev: 'EV reference', meter: 'Light meter test' };
 const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['passed', 'Skipped']];
 const FILTERS = [['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped'], ['all', 'All']];
-const FILM_STOCKS = ['Portra 160', 'Portra 400', 'Portra 800', 'Ektar 100', 'Gold 200', 'UltraMax 400', 'ColorPlus 200', 'Ektachrome E100', 'Tri-X 400', 'T-Max 100', 'T-Max 400', 'HP5 Plus', 'FP4 Plus', 'Delta 100', 'Delta 400', 'Delta 3200', 'Pan F Plus 50', 'XP2 Super', 'Fomapan 100', 'Fomapan 400', 'Ilford Pan 400', 'Kentmere 400', 'CineStill 800T', 'CineStill 400D', 'Lomo 400', 'Velvia 50', 'Provia 100F'];
 const SHELVES = [['top', 'Top shelf'], ['middle', 'Middle shelf'], ['bottom', 'Bottom shelf']];
 const SORTS = [['shelf', 'Shelf'], ['film', 'Loaded film'], ['newest', 'Newest first'], ['name', 'Name A–Z']];
 const filmOf = (s) => (s.outcome === 'purchased' && s.loadedFilm ? s.loadedFilm.trim() : '');
-// Film names you've used before come first in the suggestions, then common stocks.
-function filmSuggestions() {
-  let used = [];
-  try { used = JSON.parse(localStorage.getItem('fb.films') || '[]'); } catch {}
-  used = used.concat(store.getSessions().map((s) => s.loadedFilm).filter(Boolean));
-  const seen = new Set(); const out = [];
-  for (const f of [...used, ...FILM_STOCKS]) { const k = f.trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push(f.trim()); } }
-  return out;
-}
-function rememberFilm(name) {
-  if (!name) return name;
-  const match = filmSuggestions().find((f) => f.toLowerCase() === name.toLowerCase());
-  const canon = match || name;
-  try { const used = JSON.parse(localStorage.getItem('fb.films') || '[]').filter((f) => f.toLowerCase() !== canon.toLowerCase()); localStorage.setItem('fb.films', JSON.stringify([canon, ...used].slice(0, 40))); } catch {}
-  return canon;
-}
-
 // Viewfinder-style segmented bar: lit segments for checks done; red when anything failed.
 function scoreBar(prog, fails) {
   if (!prog) return '';
@@ -377,7 +362,8 @@ function help(query) {
         <li>Tap <b>New inspection</b>, then pick the camera. Type in the filter box (for example "nikon" or "f3") to narrow the list.</li>
         <li>Choose the finish and finder, add the serial number and asking price if you have them, then tap <b>Start inspection</b>.</li>
         <li>Work down the <b>Checklist</b>. Mark each item <b>Pass</b>, <b>Fail</b> or <b>N/A</b> (when it doesn't apply to this camera). Use the pencil to add a note.</li>
-        <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes.</li>
+        <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes. For cameras you own, <b>Load film</b> and <b>Unload</b> keep a roll log with stock, ISO, push or pull, dates, shots and lab status.</li>
+        <li><b>Seller report</b> on Overview makes a one-page summary of the inspection. Share it as an image, or tap Print / PDF. Prices are left off unless you switch them on.</li>
       </ol>
       <p style="margin:0">On Home, switch between the contact sheet and the list with the button beside •••, and use the sort button to order by shelf, newest or name. The bar under each camera shows how far through its checklist you are: it turns green when every check is done, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
       <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
@@ -568,6 +554,48 @@ function workspace(s, tab, opts = {}) {
   });
 }
 
+// ---------- Seller report ----------
+function reportScreen(s) {
+  const p = store.profileFor(s) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
+  const opts = { prices: false, notes: true };
+  app.innerHTML = `
+  ${header(s, p, { back: `/s/${s.sessionId}/overview`, kicker: 'Seller report', right: '' })}
+  <main class="view stack">
+    <div class="ov-grid report-opts">
+      <label class="switch"><input type="checkbox" data-o="prices"><span>Include prices</span></label>
+      <label class="switch"><input type="checkbox" data-o="notes" checked><span>Include notes</span></label>
+    </div>
+    <div class="report-wrap"><div class="muted small" id="rep-status">Drawing the report…</div><img id="report-img" alt="Inspection report"></div>
+  </main>
+  <div class="dock row" style="gap:10px">
+    <button class="btn block" data-act="print">Print / PDF</button>
+    <button class="btn primary block" data-act="share">${icon('download')} Share</button>
+  </div>`;
+  let blob = null;
+  const render = async () => {
+    const cv = await drawReport(s, p, opts);
+    blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    const img = $('#report-img', app);
+    if (!img) return;
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    $('#rep-status', app).classList.add('hidden');
+  };
+  $$('[data-o]', app).forEach((el) => el.addEventListener('change', () => { opts[el.dataset.o] = el.checked; render(); }));
+  $('[data-act="share"]', app).addEventListener('click', async () => {
+    if (!blob) return;
+    const file = new File([blob], reportFileName(s, p), { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: `${p.name} inspection` }); } catch {}
+      return;
+    }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
+    document.body.append(a); a.click(); a.parentNode.removeChild(a);
+  });
+  $('[data-act="print"]', app).addEventListener('click', () => window.print());
+  render();
+}
+
 function header(s, p, { back = '/', kicker = 'Inspection', right } = {}) {
   return topbar({
     back, kicker, title: esc(p.name),
@@ -603,11 +631,8 @@ function overview(view, s, p) {
         </div>
       </div>
 
+      ${owned ? `<section class="ov-sec"><h2 class="ov-h">Film</h2>${rollsHTML(s)}</section>` : ''}
       <section class="ov-sec">
-        ${owned ? `
-        <label class="ov-field"><span class="ov-lab">Loaded film</span>
-          <input class="input" data-d="loadedFilm" list="film-stocks" value="${esc(s.loadedFilm || '')}" placeholder="None · start typing, e.g. Gold" autocomplete="off" autocapitalize="words"></label>
-        <datalist id="film-stocks">${filmSuggestions().map((f) => `<option value="${esc(f)}">`).join('')}</datalist>` : ''}
         <label class="ov-field"><span class="ov-lab">Notes</span>
           <textarea class="input grow-ta" data-f="notes" placeholder="Condition, what the seller said, why you bought or skipped it…">${esc(s.generalNotes || '')}</textarea></label>
       </section>
@@ -658,8 +683,14 @@ function overview(view, s, p) {
           <div class="seg sm" role="group" aria-label="Status">${OUTCOMES.map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${(s.outcome || 'in_progress') === k}">${l}</button>`).join('')}</div></div>
       </section>
 
+      <section class="ov-sec">
+        <h2 class="ov-h">Share</h2>
+        <a class="test-row" href="${base}/report">${icon('copy')}<div class="grow"><b>Seller report</b><div class="muted small">A one-page summary to share, save or print</div></div><span class="go">›</span></a>
+      </section>
+
       <button class="btn block danger-soft" data-act="delete">${icon('trash')} Delete this camera</button>
     </div>`;
+    bindRolls(view, s, () => { const y = $('main', app).scrollTop; workspace(s, 'overview'); $('main', app).scrollTop = y; });
 
     $$('[data-shelf]', view).forEach((b) => b.addEventListener('click', async () => {
       s.shelf = s.shelf === b.dataset.shelf ? null : b.dataset.shelf;
