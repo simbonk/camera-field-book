@@ -42,7 +42,7 @@ export function mountMeter(host, scenes, onReading) {
         <div class="muted small" id="m-src">Point at the subject and take a reading</div>
       </div>
       <label class="btn primary block">${icon('download')} Upload a photo<input type="file" accept="image/*" hidden data-act="photo"></label>
-      <p class="muted small" style="margin:0">Take the shot in your phone's Camera app first, pointed at the subject, then upload it here. Photos taken inside a web page have their exposure data stripped, so they can't be metered.</p>
+      <p class="muted small" style="margin:0">Take the shot in your phone's Camera app first, then tap Upload and choose <b>Photo Library</b>. Skip <b>Take Photo</b>: iPhone strips the exposure data from those, so they can't be metered.</p>
       <div id="m-msg"></div>
       <label class="field"><span class="label">No photo? Pick the light</span>
         <select class="input" data-act="scene">
@@ -99,7 +99,9 @@ export function mountMeter(host, scenes, onReading) {
     try {
       const exif = readExposureExif(await file.arrayBuffer());
       if (!exif || !exif.ExposureTime || !exif.FNumber || !exif.ISO) {
-        msg('This photo has no exposure data. Take a fresh shot in the Camera app and upload that, or choose the light from the list below.', true);
+        msg(/^image\.(jpe?g|heic)$/i.test(file.name)
+          ? 'That photo came from <b>Take Photo</b>, which strips the exposure data. Take the shot in the Camera app, then upload it with <b>Photo Library</b>.'
+          : 'This photo has no exposure data. Take a fresh shot in the Camera app and upload it with <b>Photo Library</b>, or choose the light from the list below.', true);
         return;
       }
       url = URL.createObjectURL(file);
