@@ -1,6 +1,7 @@
 // BYO-LLM camera profile importer: copy a prompt, paste JSON back, validate, preview, save.
 import * as store from '../store.js';
 import { sanitizeSVG } from '../icons.js';
+import { ICON_SET } from '../camera-icons.js';
 import { profileToJSON, sortQuirks } from '../cameras.js';
 import { esc, $, icon, toast, copyText } from '../ui.js';
 import { UNIVERSAL } from '../checklist.js';
@@ -11,6 +12,9 @@ const STANDARD_CHECKS = () => [
   'Light meter test: the app compares the camera\'s meter with a reading from a phone photo',
   ...UNIVERSAL.flatMap((g) => g.items.map(([, title]) => `${g.group}: ${title}`)),
 ].map((t) => `- ${t}`).join('\n');
+
+// One built-in icon, without xmlns, shown to the AI as the house-style reference.
+const STYLE_REF = () => (ICON_SET['nikon-fm2'].silverBlack || '').replace(/ xmlns='[^']*'/, '');
 
 export function buildPrompt(name) {
   const n = name.trim() || '{{CAMERA_NAME}}';
@@ -54,16 +58,20 @@ Technical rules:
 - Fill most of the frame: keep the body roughly within x 8 to 112 and y 6 to 77 with the real proportions.
 - Colours: use the camera's real colours as flat fills (for example a white or pastel body, a black lens barrel). Outlines are 1 to 1.5 units in a darker shade of the part's fill, stroke-linejoin round.
 
-House style for an SLR or rangefinder (use only what fits this camera):
-- Outlines: stroke #101113 on black parts and #1a1b1d on silver parts, stroke-width 1 to 1.5, stroke-linejoin round.
-- Main body: a rounded rect around x 16 to 104, y 26 to 72 (taller bodies may reach y 77), leatherette fill #18191b.
-- Top plate: a band about 9 to 10 units tall at the top of the body; bottom plate about 5 units tall. Black finish fill #26282c / #27292d; silver-black finish fill #d8d5ce.
-- Finder / prism: centred above the body (roughly y 5 to 26), shaped like the real finder (pointed, boxy, rounded hump, etc.), with a dark window rect (#141517 to #18191b) on its face. Silver prism fill #dcd9d2, black prism fill #232528 to #26282c.
-- Dials: small rects on top of the body on both sides (fill #2a2c30 black, #d8d5ce silver), placed where the real dials sit. The front view is mirrored: the grip, shutter dial and advance lever are on the LEFT of the drawing.
-- Grip (if the camera has one): a slightly lighter panel (#222428 to #24272c) on the left of the body.
-- Lens mount: three concentric circles near (60, 50): r about 18 fill #cfd2d6, r about 14.5 fill #858990, r about 12 fill #111214, plus a 1.1 radius index dot (#1a1b1d) at the top of the mount.
-- Self-timer or stop-down lever: a small circle at about (34, 46) with a short vertical line below it.
-- Accents: at most one or two small coloured marks, only where the real camera has them (for example a red grip stripe #d92b2b).
+House style for an SLR or rangefinder (use only what fits this camera). The built-in icons are drawn this way, so a custom camera should sit next to them without looking out of place:
+- Proportions: trace the real camera from a straight-on front photo and its published width x height. Scale it so the widest part is about 90 to 96 units wide and the full height (finder included) is no more than about 70 units, bottom edge at about y 74, centred left to right. A near-square body (e.g. a pro body with a built-in vertical grip) stays near-square and narrower; do not stretch it to fill the width.
+- Outlines: stroke #101113 on black parts and #1a1b1d on silver parts. Body and finder outlines 1.4 to 1.5, plates and dials 1.1 to 1.3, small buttons 0.8 to 1. stroke-linejoin round.
+- Main body: leatherette fill #18191b, corners shaped like the real body (square, chamfered or well rounded).
+- Top plate: a band at the top of the body as tall as the real one (typically 8 to 13 units); bottom plate about 3 to 5 units. Black finish fill #26282c; silver-black finish fill #d8d5ce.
+- Finder / prism: shaped like the real finder (pointed, flat-ridged, boxy, sculpted, hump), centred over the lens mount, not over the body. Put a dark nameplate band (#141517, no text) on its front face. Silver prism fill #dcd9d2, black prism fill #24262a.
+- Dials and controls: seen edge-on as small rects on top of the body, placed and sized like the real ones (a tall knurled shutter dial is a rect with thin vertical lines, stroke #52565e or #8a877f, width 0.6). Black dial fill #2a2c30, silver #d8d5ce. The front view is mirrored: the grip, shutter dial and advance lever are on the LEFT of the drawing, the rewind on the right.
+- Grip (only if the camera has one): a slightly lighter panel (#232529) on the left of the body, shaped like the real grip.
+- Lens mount: three concentric circles, fill #cfd2d6 (outer, stroke 1.5), #858990 (r minus about 3.4) and #111214 (r minus about 5.8, no stroke). Outer radius about 17 to 19.5, so the mount covers roughly 70 to 85 percent of the body's height. On most SLRs the mount sits a few units RIGHT of the body's centre (toward the rewind side); place it where it really is. A mount surround or mirror-box plate, if the camera has one, is a panel behind the mount in the top-plate colour. Mount index: a 0.9 radius dot just outside the ring at about 1 to 2 o'clock (or the real colour, e.g. red on Pentax).
+- Front controls, only where the real camera has them: self-timer lever as a small boss with a short paddle pointing UP from it, on the left of the mount; lens release button as a small ringed circle (r about 2.3, ring #cfd2d6 with a dark centre) usually right of the mount; depth-of-field button, flash sync socket and strap lugs as small shapes.
+- Detail level: about 20 to 45 shapes. Keep anything smaller than about 1.5 units to a minimum; the icon is shown as small as 48 x 32 pixels on a dark background, so the silhouette and the finder shape matter most.
+- Accents: at most one or two small coloured marks, only where the real camera has them (for example a red grip stripe or swoosh #d92b2b, following its real position and shape).
+Style reference: this is the built-in Nikon FM2 in silver & black. Match its palette, stroke weights and level of detail, not its shape:
+${STYLE_REF()}
 Include one SVG string per finish listed in availableFinishes, using single quotes for attributes inside the SVG. If the camera only comes in one colour scheme that is neither black nor silver (for example white), list only "black" in availableFinishes and draw it in its real colours under "black".
 
 For quirks, research real-world repair and buyer issues for ${n} and sort them from most common to rarest using "frequency": "common" | "moderate" | "rare" and "severity": "high" | "medium" | "low". Each quirk must include a concrete, physical howToTest instruction a buyer can perform in 30 seconds without film. Give 4 to 8 quirks.
