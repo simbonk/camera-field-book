@@ -34,6 +34,8 @@ async function route() {
   const [a, b, c] = parts;
   if (!a) return garage();
   if (a === 'new') return b ? setup(decodeURIComponent(b)) : picker();
+  if (a === 'quick') return quick(b, query);
+  if (a === 'help') return help(query);
   if (a === 'edit' && b) return mount(renderEditor, { id: decodeURIComponent(b), back: query.get('back') });
   if (a === 'import') return mount(renderImporter, { fromId: query.get('from'), back: query.get('back') });
   if (a === 's' && b) {
@@ -109,56 +111,160 @@ function garage() {
     </a>`;
   };
 
+  const fLabel = { owned: 'Owned', passed: 'Passed', all: 'All' }[f];
   app.innerHTML = `
   <header class="topbar">
     <div class="topbar-row">
       <div class="title wordmark"><h1>Field&nbsp;Book</h1><span class="rl"></span></div>
+      <button class="iconbtn" data-act="menu" aria-label="Menu" aria-haspopup="dialog">${icon('more')}</button>
     </div>
     <div class="scale"></div>
   </header>
   <main class="view">
-    ${!isStandalone() && !localStorage.getItem('fb.a2hsDismissed') ? `
-    <div class="tip" id="a2hs">
-      <div class="grow small"><b>Add to Home Screen</b> for full-screen tools and offline use. ${/iphone|ipad/i.test(navigator.userAgent) ? 'In Safari tap Share, then Add to Home Screen.' : 'Use your browser menu, then Install app.'}</div>
-      <button class="iconbtn" data-act="a2hs" aria-label="Dismiss">${icon('x')}</button>
-    </div>` : ''}
-    <div class="seg" role="group" aria-label="Filter">
-      ${[['owned', 'Owned'], ['passed', 'Passed'], ['all', 'All']].map(([k, l]) =>
-        `<button data-filter="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
+    <div class="row" style="margin-bottom:10px">
+      <span class="label grow">${fLabel} · ${list.length}</span>
+      ${f !== 'all' ? '<button class="linkbtn small" data-filter="all">Show all</button>' : ''}
     </div>
-    <div class="cards section" style="margin-top:14px">
+    <div class="cards">
       ${list.length ? list.map(card).join('') : `
         <div class="empty">
           ${iconFor(store.getProfile('nikon-f3'), 'black')}
           <p>${all.length ? 'Nothing in this view.' : 'No inspections yet. Start one when you are standing in front of a camera.'}</p>
         </div>`}
     </div>
-    <div class="section">
-      <span class="label">Data on this phone</span>
-      <div class="row wrap">
-        <button class="btn small" data-act="export">${icon('download')} Back up</button>
-        <label class="btn small">Restore<input type="file" accept="application/json" data-act="restore" hidden></label>
-      </div>
-      <p class="muted small">Everything stays on this device. Back up to a file before clearing browser data.</p>
-    </div>
   </main>
   <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} New inspection</a></div>`;
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
-  $('[data-act="a2hs"]', app)?.addEventListener('click', () => { localStorage.setItem('fb.a2hsDismissed', '1'); $('#a2hs', app).remove(); });
-  $('[data-act="export"]', app).addEventListener('click', async () => {
+  $('[data-act="menu"]', app).addEventListener('click', () => openMenu(f));
+}
+
+// Bottom sheet with the filter, quick tools, help and data.
+function openMenu(f) {
+  const back = document.createElement('div');
+  back.className = 'sheet-back';
+  back.innerHTML = `
+    <div class="sheet" role="dialog" aria-label="Menu">
+      <div class="grab"></div>
+      <span class="label">Show</span>
+      <div class="seg" role="group" aria-label="Filter" style="margin-top:8px">
+        ${[['owned', 'Owned'], ['passed', 'Passed'], ['all', 'All']].map(([k, l]) => `<button data-filter="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
+      </div>
+      <span class="label" style="margin-top:18px;display:block">Quick tools · any camera</span>
+      <div class="menu-list">
+        <a href="#/quick/shutter">${icon('shutter')}<span><b>Shutter checker</b><small>Time a shutter by sound</small></span></a>
+        <a href="#/quick/tools?open=meter">${icon('meter')}<span><b>Light meter</b><small>Meter from a photo and compare</small></span></a>
+        <a href="#/quick/tools">${icon('tools')}<span><b>All tools</b><small>Light table, EV reference, loupe</small></span></a>
+      </div>
+      <span class="label" style="margin-top:18px;display:block">Help</span>
+      <div class="menu-list">
+        <a href="#/help">${icon('note')}<span><b>How to use Field Book</b><small>Tests, the meter and tips</small></span></a>
+        ${isStandalone() ? '' : `<a href="#/help?s=install">${icon('download')}<span><b>Add to Home Screen</b><small>Full screen and offline</small></span></a>`}
+      </div>
+      <span class="label" style="margin-top:18px;display:block">Data on this phone</span>
+      <div class="grid2" style="margin-top:8px">
+        <button class="btn small" data-act="export">${icon('download')} Back up</button>
+        <label class="btn small">Restore<input type="file" accept="application/json" data-act="restore" hidden></label>
+      </div>
+      <p class="muted small" style="margin:8px 0 0">Everything stays on this device. Back up before deleting the app or clearing Safari data.</p>
+      <button class="btn block" data-act="close" style="margin-top:14px">Close</button>
+    </div>`;
+  document.body.append(back);
+  requestAnimationFrame(() => back.classList.add('open'));
+  const close = () => { back.classList.remove('open'); setTimeout(() => back.parentNode && back.parentNode.removeChild(back), 200); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  $('[data-act="close"]', back).addEventListener('click', close);
+  $$('a', back).forEach((x) => x.addEventListener('click', close));
+  $$('[data-filter]', back).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; close(); garage(); }));
+  $('[data-act="export"]', back).addEventListener('click', async () => {
     const data = await store.exportAll();
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `field-book-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a); a.click(); a.remove();
+    document.body.append(a); a.click(); a.parentNode.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  $('[data-act="restore"]', app).addEventListener('change', async (e) => {
+  $('[data-act="restore"]', back).addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    try { await store.importAll(JSON.parse(await file.text())); toast('Backup restored'); garage(); }
+    try { await store.importAll(JSON.parse(await file.text())); toast('Backup restored'); close(); garage(); }
     catch (err) { toast(err.message || 'Could not read that file'); }
   });
+  cleanup = close;
+}
+
+// ---------- Quick tools: no camera, nothing saved ----------
+let scratch = null;
+function quick(tab, query) {
+  if (!scratch) scratch = { sessionId: 'quick', cameraModelId: 'quick', shutterTests: [], checklist: {} };
+  const p = { id: 'quick', name: 'Any camera', quirks: [], availableFinishes: ['black'], svg: {} };
+  const tabs = [['shutter', 'Shutter', 'shutter'], ['tools', 'Tools', 'tools']];
+  if (!tabs.some((t) => t[0] === tab)) tab = 'shutter';
+  app.innerHTML = `
+  ${topbar({ back: '/', kicker: 'Quick tools', title: 'Any camera' })}
+  <main class="view" id="tabview"></main>
+  <nav class="tabbar two" aria-label="Quick tools">
+    ${tabs.map(([k, l, ic]) => `<a href="#/quick/${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
+  </nav>`;
+  const view = $('#tabview', app);
+  const ctx = {
+    session: scratch, profile: p, save: async () => {}, baseline: false, quick: true,
+    open: query.get('open'), mode: query.get('mode'),
+  };
+  if (tab === 'shutter') {
+    view.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">Quick test: results stay on screen until you leave Field Book and are not saved. Start an inspection to keep them.</div>');
+    const host = document.createElement('div'); view.append(host);
+    cleanup = renderShutter(host, ctx);
+  } else cleanup = renderTools(view, ctx);
+}
+
+// ---------- Help ----------
+function help(query) {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const iosMajor = Number((navigator.userAgent.match(/OS (\d+)_/) || [])[1]) || 0;
+  const iosSteps = iosMajor && iosMajor < 26 ? `
+      <ol class="steps">
+        <li>Open Field Book in <b>Safari</b>.</li>
+        <li>Tap the <b>Share</b> button (the square with an arrow) in the toolbar.</li>
+        <li>Scroll down the list and tap <b>Add to Home Screen</b>. If it isn't there, tap <b>Edit Actions</b> at the bottom and add it.</li>
+        <li>Tap <b>Add</b>.</li>
+      </ol>` : `
+      <ol class="steps">
+        <li>Open Field Book in <b>Safari</b>.</li>
+        <li>Tap the <b>•••</b> button beside the address bar, then tap <b>Share</b>.</li>
+        <li>Tap <b>View More</b> if you see it, then scroll down and tap <b>Add to Home Screen</b>.</li>
+        <li>Make sure <b>Open as Web App</b> is on, then tap <b>Add</b>.</li>
+      </ol>
+      <p class="muted small">On iOS 18 and earlier the Share button sits in the toolbar instead of behind •••.</p>`;
+  app.innerHTML = `
+  ${topbar({ back: '/', kicker: 'Help', title: 'Using Field Book' })}
+  <main class="view stack">
+    <section class="panel stack" id="install">
+      <span class="label">Add to Home Screen</span>
+      ${isStandalone() ? '<p class="small" style="margin:0">You are already using the Home Screen app.</p>' : ''}
+      <p class="muted small" style="margin:0">It opens full screen, works offline, and keeps your inspections in one place.</p>
+      <div class="label ink">iPhone and iPad${ios ? ' · this device' : ''}</div>
+      ${iosSteps}
+      <div class="label ink">Android · Chrome${!ios ? ' · likely this device' : ''}</div>
+      <ol class="steps">
+        <li>Tap the <b>⋮</b> menu at the top right.</li>
+        <li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li>
+      </ol>
+      <p class="muted small" style="margin:0">The Home Screen app keeps its own data, separate from Safari. Deleting the app deletes its inspections, so back up from the menu first.</p>
+    </section>
+    <section class="panel stack">
+      <span class="label">Shutter test</span>
+      <p class="small" style="margin:0">Microphone only. In a quiet spot, set the speed, wind on, tap Ready, wait for "Fire now", then fire once. It records that one firing and stops. Slow speeds (1s to 1/30) are the most reliable; 1/60 is a reference only.</p>
+    </section>
+    <section class="panel stack">
+      <span class="label">Light meter</span>
+      <p class="small" style="margin:0">Take a photo of the scene in the Camera app, then upload it. Set your film ISO and aperture on the sliders, set the camera the same, and compare the shutter speed its meter asks for. Within a stop is fine for an old meter.</p>
+    </section>
+    <section class="panel stack">
+      <span class="label">Your data</span>
+      <p class="small" style="margin:0">Everything stays on this phone. Use Back up in the menu to save a file, and Restore to load it on a new phone or after reinstalling.</p>
+    </section>
+  </main>`;
+  if (query.get('s') === 'install') $('#install', app).scrollIntoView();
 }
 
 // ---------- New inspection, step 1: pick a camera ----------
