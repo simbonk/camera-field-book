@@ -4,10 +4,13 @@ import { esc, $, $$, icon } from '../ui.js';
 import { shutterSummary, meterSummary, TEST_IDS } from '../tests.js';
 import { lightTable, loupe } from './tools.js';
 
+// Counts only the items this camera's checklist shows now, so old answers for quirks that
+// were since edited away don't inflate the numbers.
 export function checklistProgress(s, p) {
   const ids = [TEST_IDS.shutter, TEST_IDS.meter, ...(p.quirks || []).map((q) => q.id), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
-  const done = ids.filter((id) => ['pass', 'fail', 'na'].includes(s.checklist?.[id]?.status)).length;
-  return { done, total: 2 + (p.quirks || []).length + UNIVERSAL_COUNT };
+  const st = (id) => s.checklist?.[id]?.status;
+  const done = ids.filter((id) => ['pass', 'fail', 'na'].includes(st(id))).length;
+  return { done, total: 2 + (p.quirks || []).length + UNIVERSAL_COUNT, pass: ids.filter((id) => st(id) === 'pass').length, fail: ids.filter((id) => st(id) === 'fail').length };
 }
 
 const FREQ_LABEL = { common: 'Common', moderate: 'Moderate', rare: 'Rare' };

@@ -99,7 +99,24 @@ const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['pass
 const FILTERS = [['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped'], ['all', 'All']];
 const FILM_STOCKS = ['Portra 160', 'Portra 400', 'Portra 800', 'Ektar 100', 'Gold 200', 'UltraMax 400', 'ColorPlus 200', 'Ektachrome E100', 'Tri-X 400', 'T-Max 100', 'T-Max 400', 'HP5 Plus', 'FP4 Plus', 'Delta 100', 'Delta 400', 'Delta 3200', 'Pan F Plus 50', 'XP2 Super', 'Fomapan 100', 'Fomapan 400', 'Ilford Pan 400', 'Kentmere 400', 'CineStill 800T', 'CineStill 400D', 'Lomo 400', 'Velvia 50', 'Provia 100F'];
 const SHELVES = [['top', 'Top shelf'], ['middle', 'Middle shelf'], ['bottom', 'Bottom shelf']];
-const SORTS = [['shelf', 'Shelf'], ['newest', 'Newest first'], ['name', 'Name A–Z']];
+const SORTS = [['shelf', 'Shelf'], ['film', 'Loaded film'], ['newest', 'Newest first'], ['name', 'Name A–Z']];
+const filmOf = (s) => (s.outcome === 'purchased' && s.loadedFilm ? s.loadedFilm.trim() : '');
+// Film names you've used before come first in the suggestions, then common stocks.
+function filmSuggestions() {
+  let used = [];
+  try { used = JSON.parse(localStorage.getItem('fb.films') || '[]'); } catch {}
+  used = used.concat(store.getSessions().map((s) => s.loadedFilm).filter(Boolean));
+  const seen = new Set(); const out = [];
+  for (const f of [...used, ...FILM_STOCKS]) { const k = f.trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push(f.trim()); } }
+  return out;
+}
+function rememberFilm(name) {
+  if (!name) return name;
+  const match = filmSuggestions().find((f) => f.toLowerCase() === name.toLowerCase());
+  const canon = match || name;
+  try { const used = JSON.parse(localStorage.getItem('fb.films') || '[]').filter((f) => f.toLowerCase() !== canon.toLowerCase()); localStorage.setItem('fb.films', JSON.stringify([canon, ...used].slice(0, 40))); } catch {}
+  return canon;
+}
 
 // Viewfinder-style segmented bar: lit segments for checks done; red when anything failed.
 function scoreBar(prog, fails) {
@@ -138,7 +155,7 @@ function garage() {
   const info = (s) => {
     const p = store.profileFor(s);
     const prog = p ? checklistProgress(s, p) : null;
-    const fails = Object.values(s.checklist || {}).filter((v) => v.status === 'fail').length;
+    const fails = prog ? prog.fail : 0;
     return { s, p, prog, fails, name: p ? p.name : s.cameraModelId, pct: prog && prog.total ? prog.done / prog.total : 0 };
   };
   const rank = { top: 0, middle: 1, bottom: 2 };
@@ -147,6 +164,7 @@ function garage() {
     newest: byNewest,
     name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) || byNewest(a, b),
     shelf: (a, b) => ((rank[a.s.shelf] ?? 3) - (rank[b.s.shelf] ?? 3)) || byNewest(a, b),
+    film: (a, b) => (!filmOf(a.s) - !filmOf(b.s)) || filmOf(a.s).localeCompare(filmOf(b.s)) || byNewest(a, b),
   };
   const sort = sorters[ui.garageSort] ? ui.garageSort : 'shelf';
   const list = all.filter((s) => inFilter(s, f)).map(info).sort(sorters[sort]);
@@ -162,20 +180,23 @@ function garage() {
       <div class="tile-top"><span class="frame num">${frame.get(s.sessionId)}</span>${prog ? `<span class="score num ${fails ? 'bad' : ''}">${prog.done}/${prog.total}</span>` : ''}</div>
       <div class="tile-art">${iconFor(p, s.finish)}</div>
       <div class="tile-name">${esc(name)}</div>
-      ${s.loadedFilm && s.outcome === 'purchased' ? `<div class="loaded" title="Loaded film"><i></i>${esc(s.loadedFilm)}</div>` : ''}
-      <div class="tile-foot">${testDots(s)}${statusTag(s)}</div>
+      <div class="tile-foot">${testDots(s)}<span class="tile-flags">${statusTag(s)}${filmOf(s) ? `<span class="roll" title="Film loaded" aria-label="Film loaded">${icon('roll')}</span>` : ''}</span></div>
       ${scoreBar(prog, fails)}
     </a>`;
   const row = ({ s, p, prog, fails, name }) => `
     <a class="mrow" href="#/s/${s.sessionId}/overview">
       <span class="frame num">${frame.get(s.sessionId)}</span>
       <span class="mrow-icon">${iconFor(p, s.finish)}</span>
-      <span class="mrow-main"><b>${esc(name)}</b><small class="num">${s.loadedFilm && s.outcome === 'purchased' ? `<span class="loaded"><i></i>${esc(s.loadedFilm)}</span> · ` : ''}${s.serialNumber ? `No. ${esc(s.serialNumber)}` : fmtDate(s.createdAt)}</small></span>
+      <span class="mrow-main"><b>${esc(name)}${filmOf(s) ? `<span class="roll" title="Film loaded" aria-label="Film loaded">${icon('roll')}</span>` : ''}</b><small class="num">${s.serialNumber ? `No. ${esc(s.serialNumber)}` : fmtDate(s.createdAt)}</small></span>
       <span class="mrow-score">${scoreBar(prog, fails)}<small class="num ${fails ? 'bad' : ''}">${prog ? `${prog.done}/${prog.total}` : ''}</small></span>
     </a>`;
   const render = (items) => (grid ? `<div class="sheet-grid">${items.map(tile).join('')}</div>` : `<div class="manifest">${items.map(row).join('')}</div>`);
   let body;
-  if (sort === 'shelf' && list.some((x) => x.s.shelf)) {
+  if (sort === 'film' && list.some((x) => filmOf(x.s))) {
+    const stocks = [...new Set(list.map((x) => filmOf(x.s)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const groups = [...stocks.map((f) => [f, list.filter((x) => filmOf(x.s) === f)]), ['No film loaded', list.filter((x) => !filmOf(x.s))]].filter(([, xs]) => xs.length);
+    body = groups.map(([l, xs]) => `<div class="shelf"><div class="shelf-head"><span class="label">${esc(l)}</span><span class="rl"></span><span class="num muted small">${xs.length}</span></div>${render(xs)}</div>`).join('');
+  } else if (sort === 'shelf' && list.some((x) => x.s.shelf)) {
     const groups = [...SHELVES, [null, 'Not shelved']].map(([k, l]) => [l, list.filter((x) => (x.s.shelf || null) === k)]).filter(([, xs]) => xs.length);
     body = groups.map(([l, xs]) => `<div class="shelf"><div class="shelf-head"><span class="label">${l}</span><span class="rl"></span><span class="num muted small">${xs.length}</span></div>${render(xs)}</div>`).join('');
   } else body = render(list);
@@ -510,10 +531,8 @@ function setup(modelId) {
 }
 
 // ---------- Active inspection workspace ----------
-function tally(s) {
-  const v = Object.values(s.checklist || {});
-  const pass = v.filter((x) => x.status === 'pass').length;
-  const fail = v.filter((x) => x.status === 'fail').length;
+function tally(s, p) {
+  const { pass, fail } = checklistProgress(s, p);
   return `<span class="t-pass">${pass}&nbsp;✓</span><span class="t-fail ${fail ? 'on' : ''}">${fail}&nbsp;✕</span>`;
 }
 
@@ -545,7 +564,7 @@ function workspace(s, tab, opts = {}) {
     const n = $('.tabbar a[aria-current] .num', app);
     if (n) n.textContent = `${pr.done}/${pr.total}`;
     const t = $('#tally', app);
-    if (t) t.innerHTML = tally(s);
+    if (t) t.innerHTML = tally(s, p);
   });
 }
 
@@ -553,7 +572,7 @@ function header(s, p, { back = '/', kicker = 'Inspection', right } = {}) {
   return topbar({
     back, kicker, title: esc(p.name),
     sub: [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).map((t) => `<span class="ident">${esc(t)}</span>`).join('') + battLine(p),
-    right: right ?? `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div>`,
+    right: right ?? `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s, p)}</div>`,
   });
 }
 
@@ -571,57 +590,75 @@ function overview(view, s, p) {
     return sum ? `<span class="vd ${sum.cls}">${kind === 'meter' ? sum.ev : 'Check'}</span>` : '<span class="vd">Not run</span>';
   };
   const draw = () => {
+    const owned = s.outcome === 'purchased';
+    const finishes = p.availableFinishes || [];
     view.innerHTML = `
-    <div class="stack">
+    <div class="ov">
       <div class="hero-row">
         <div class="hero-icon-sm">${iconFor(p, s.finish)}</div>
         <div class="grow">
           <div class="muted small">${fmtDate(s.createdAt)}${s.location ? ` · ${esc(s.location)}` : ''}</div>
-          ${s.outcome === 'purchased' && s.pricePaid != null ? `<div class="num small">Paid ${money(s.pricePaid)}${s.askingPrice != null && s.askingPrice !== s.pricePaid ? ` <span class="muted">· asked ${money(s.askingPrice)}</span>` : ''}</div>` : s.askingPrice != null ? `<div class="num small">Asking ${money(s.askingPrice)}</div>` : ''}
+          ${owned && s.pricePaid != null ? `<div class="num small">Paid ${money(s.pricePaid)}${s.askingPrice != null && s.askingPrice !== s.pricePaid ? ` <span class="muted">· asked ${money(s.askingPrice)}</span>` : ''}</div>` : s.askingPrice != null ? `<div class="num small">Asking ${money(s.askingPrice)}</div>` : ''}
+          ${filmOf(s) ? `<div class="small film-now">${icon('roll')}${esc(filmOf(s))}</div>` : ''}
         </div>
       </div>
-      <div class="seg" role="group" aria-label="Status">
-        ${OUTCOMES.map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${(s.outcome || 'in_progress') === k}">${l}</button>`).join('')}
-      </div>
-      <div class="field"><span class="label">Shelf · your rating</span>
-        <div class="seg shelf-seg" role="group" aria-label="Shelf">${SHELVES.map(([k, l]) => `<button data-shelf="${k}" aria-pressed="${s.shelf === k}">${l.replace(' shelf', '')}</button>`).join('')}</div></div>
-      <div class="grid2">
-        ${s.outcome === 'purchased' ? `
-        <label class="field"><span class="label">Price paid</span>
-          <span class="money-in"><input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></span></label>` : ''}
-        <label class="field"><span class="label">Asking price</span>
-          <span class="money-in"><input class="input num" data-d="askingPrice" inputmode="decimal" value="${esc(s.askingPrice ?? '')}" placeholder="450"></span></label>
-        <label class="field"><span class="label">Serial no.</span>
-          <input class="input num" data-d="serialNumber" autocapitalize="characters" value="${esc(s.serialNumber || '')}" placeholder="Optional"></label>
-        <label class="field"><span class="label">Where</span>
-          <input class="input" data-d="location" value="${esc(s.location || '')}" placeholder="Shop, market…"></label>
-      </div>
-      ${s.outcome === 'purchased' ? `
-      <label class="field"><span class="label">Loaded film</span>
-        <input class="input" data-d="loadedFilm" list="film-stocks" value="${esc(s.loadedFilm || '')}" placeholder="Empty · e.g. HP5 Plus" autocomplete="off"></label>
-      <datalist id="film-stocks">${FILM_STOCKS.map((f) => `<option value="${f}">`).join('')}</datalist>` : ''}
-      ${p.variants && p.variants.length ? `
-      <label class="field"><span class="label">Finder / variant</span>
-        <select class="input" data-d="variantNote">
-          <option value="">Not noted</option>
-          ${p.variants.map((v) => `<option ${s.variantNote === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-        </select></label>` : `
-      <label class="field"><span class="label">Variant note</span>
-        <input class="input" data-d="variantNote" value="${esc(s.variantNote || '')}" placeholder="Optional"></label>`}
-      ${(p.availableFinishes || []).length > 1 ? `
-      <div class="seg" role="group" aria-label="Finish">${p.availableFinishes.map((f) => `<button data-finish="${f}" aria-pressed="${s.finish === f}">${f === 'black' ? 'Black' : 'Silver & black'}</button>`).join('')}</div>` : ''}
-      <label class="field"><span class="label">Notes</span>
-        <textarea class="input grow-ta" data-f="notes" placeholder="Condition, what the seller said, why you bought or skipped it…">${esc(s.generalNotes || '')}</textarea></label>
 
-      <span class="label" style="margin-top:6px">Tests</span>
-      <a class="test-row" href="${base}/test/shutter?back=overview">
-        ${icon('shutter')}<div class="grow"><b>Shutter test</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>
-      <a class="test-row" href="${base}/test/meter?back=overview">
-        ${icon('meter')}<div class="grow"><b>Light meter test</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>
-      <a class="test-row" href="${base}/checklist">
-        ${icon('list')}<div class="grow"><b>Checklist</b><div class="muted small">${prog.done} of ${prog.total} checked${fails ? ` · ${fails} failed` : ''}</div></div><span class="go">›</span></a>
+      <section class="ov-sec">
+        ${owned ? `
+        <label class="ov-field"><span class="ov-lab">Loaded film</span>
+          <input class="input" data-d="loadedFilm" list="film-stocks" value="${esc(s.loadedFilm || '')}" placeholder="None · start typing, e.g. Gold" autocomplete="off" autocapitalize="words"></label>
+        <datalist id="film-stocks">${filmSuggestions().map((f) => `<option value="${esc(f)}">`).join('')}</datalist>` : ''}
+        <label class="ov-field"><span class="ov-lab">Notes</span>
+          <textarea class="input grow-ta" data-f="notes" placeholder="Condition, what the seller said, why you bought or skipped it…">${esc(s.generalNotes || '')}</textarea></label>
+      </section>
 
-      <button class="btn block danger-soft" data-act="delete" style="margin-top:18px">${icon('trash')} Delete this camera</button>
+      <section class="ov-sec">
+        <h2 class="ov-h">Tests</h2>
+        <div class="ov-list">
+          <a class="test-row" href="${base}/test/shutter?back=overview">
+            ${icon('shutter')}<div class="grow"><b>Shutter test</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>
+          <a class="test-row" href="${base}/test/meter?back=overview">
+            ${icon('meter')}<div class="grow"><b>Light meter test</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>
+          <a class="test-row" href="${base}/checklist">
+            ${icon('list')}<div class="grow"><b>Checklist</b><div class="muted small">${prog.done} of ${prog.total} checked${prog.fail ? ` · ${prog.fail} failed` : ''}</div></div><span class="go">›</span></a>
+        </div>
+      </section>
+
+      <section class="ov-sec">
+        <h2 class="ov-h">Details</h2>
+        <div class="ov-grid">
+          ${owned ? `
+          <label class="ov-field"><span class="ov-lab">Paid</span>
+            <span class="money-in"><input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></span></label>` : ''}
+          <label class="ov-field"><span class="ov-lab">Asking</span>
+            <span class="money-in"><input class="input num" data-d="askingPrice" inputmode="decimal" value="${esc(s.askingPrice ?? '')}" placeholder="450"></span></label>
+          <label class="ov-field"><span class="ov-lab">Serial no.</span>
+            <input class="input num" data-d="serialNumber" autocapitalize="characters" value="${esc(s.serialNumber || '')}" placeholder="Optional"></label>
+          <label class="ov-field"><span class="ov-lab">Where</span>
+            <input class="input" data-d="location" value="${esc(s.location || '')}" placeholder="Shop, market…"></label>
+        </div>
+        ${p.variants && p.variants.length ? `
+        <label class="ov-field"><span class="ov-lab">Finder / variant</span>
+          <select class="input" data-d="variantNote">
+            <option value="">Not noted</option>
+            ${p.variants.map((v) => `<option ${s.variantNote === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+          </select></label>` : `
+        <label class="ov-field"><span class="ov-lab">Variant note</span>
+          <input class="input" data-d="variantNote" value="${esc(s.variantNote || '')}" placeholder="Optional"></label>`}
+        ${finishes.length > 1 ? `
+        <div class="ov-field"><span class="ov-lab">Finish</span>
+          <div class="seg sm" role="group" aria-label="Finish">${finishes.map((f) => `<button data-finish="${f}" aria-pressed="${s.finish === f}">${f === 'black' ? 'Black' : 'Silver & black'}</button>`).join('')}</div></div>` : ''}
+      </section>
+
+      <section class="ov-sec">
+        <h2 class="ov-h">Collection</h2>
+        <div class="ov-field"><span class="ov-lab">Shelf</span>
+          <div class="seg sm" role="group" aria-label="Shelf">${SHELVES.map(([k, l]) => `<button data-shelf="${k}" aria-pressed="${s.shelf === k}">${l.replace(' shelf', '')}</button>`).join('')}</div></div>
+        <div class="ov-field"><span class="ov-lab">Status</span>
+          <div class="seg sm" role="group" aria-label="Status">${OUTCOMES.map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${(s.outcome || 'in_progress') === k}">${l}</button>`).join('')}</div></div>
+      </section>
+
+      <button class="btn block danger-soft" data-act="delete">${icon('trash')} Delete this camera</button>
     </div>`;
 
     $$('[data-shelf]', view).forEach((b) => b.addEventListener('click', async () => {
@@ -646,6 +683,7 @@ function overview(view, s, p) {
     $$('[data-d]', view).forEach((el) => el.addEventListener('change', async () => {
       const k = el.dataset.d;
       if (k === 'askingPrice') { const v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); s.askingPrice = isFinite(v) ? v : null; }
+      else if (k === 'loadedFilm') s.loadedFilm = rememberFilm(el.value.trim());
       else s[k] = el.value.trim();
       await store.saveSession(s);
       toast('Saved');
