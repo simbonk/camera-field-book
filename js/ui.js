@@ -75,3 +75,18 @@ export async function copyText(text) {
 // The camera's battery, shown wherever the camera is.
 export const battLine = (p) => (p && p.batterySpec
   ? `<div class="batt" title="Battery">${icon('battery')}<span>${esc(p.batterySpec)}</span></div>` : '');
+
+// Collapsible instructions. Open until the user closes them; the choice is remembered per panel.
+export function howto(key, title, peek, body) {
+  let open = true;
+  try { open = localStorage.getItem(`fb.howto.${key}`) !== 'closed'; } catch {}
+  return `<details class="panel howto" data-howto="${key}" ${open ? 'open' : ''}>
+    <summary><span class="label">${title}</span><span class="peek muted small">${peek}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    ${body}
+  </details>`;
+}
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!(d instanceof HTMLDetailsElement) || !d.dataset.howto) return;
+  try { localStorage.setItem(`fb.howto.${d.dataset.howto}`, d.open ? 'open' : 'closed'); } catch {}
+}, true);

@@ -1,7 +1,7 @@
 // Mode B: ephemeral slow-motion video analyser. The clip never leaves RAM and its
 // object URL is revoked as soon as the analysis finishes.
 import { SLOWMO_SPEEDS, speedToSeconds, formatSpeed, stopError, formatStops, grade } from '../analysis.js';
-import { esc, $, $$, icon, toast } from '../ui.js';
+import { esc, $, $$, icon, toast, howto } from '../ui.js';
 
 const PRESETS = [
   { id: 'iphone-240', label: 'iPhone 1080p · 240 fps', fps: 240 },
@@ -25,15 +25,13 @@ export function renderSlowmo(root, ctx, onSaved) {
   const render = () => {
     const frameMs = 1000 / st.fps;
     root.innerHTML = `
-      <div class="panel">
-        <span class="label">Capture</span>
+      ${howto('slowmo', 'How to film it', 'Lens off · bright light · Slo-Mo · fire', `
         <ol class="steps" style="margin-top:12px">
           <li>Open the camera back and remove the lens.</li>
           <li>Point the open film gate at a bright, even light: a window, overcast sky, or a second phone's white screen.</li>
           <li>In your phone's Camera app, choose Slo-Mo. Start recording, wait a second, fire the shutter at the speed below, wait a second, then stop.</li>
           <li>Come back here and choose the clip. Shared iPhone slo-mo plays at 30 fps; the app works that out by itself.</li>
-        </ol>
-      </div>
+        </ol>`)}
       <div class="stack section">
         <label class="field"><span class="label">Phone / frame rate</span>
           <select class="input" data-f="preset">${PRESETS.map((x) => `<option value="${x.id}" ${st.preset === x.id ? 'selected' : ''}>${x.label}</option>`).join('')}</select>

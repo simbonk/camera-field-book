@@ -618,3 +618,12 @@ main.view { overflow-x: hidden; }
 .pick.hidden { display: none; }
 
 button.chip { background: transparent; font-family: inherit; cursor: pointer; }
+
+/* Collapsible instructions */
+details.howto > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; }
+details.howto > summary::-webkit-details-marker { display: none; }
+details.howto > summary .label { flex: none; }
+details.howto > summary .peek { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+details.howto[open] > summary .peek { visibility: hidden; }
+details.howto > summary svg { width: 22px; height: 22px; stroke: var(--ink-2); fill: none; stroke-width: 2; flex: none; transition: transform .15s; }
+details.howto[open] > summary svg { transform: rotate(180deg); }

@@ -2,7 +2,7 @@ import { SensorRig } from '../sensors.js';
 import {
   LIVE_SPEEDS, analyseCapture, formatSpeed, stopError, formatStops, grade, synthCapture,
 } from '../analysis.js';
-import { esc, $, $$, icon, toast } from '../ui.js';
+import { esc, $, $$, icon, toast, howto } from '../ui.js';
 import { renderSlowmo } from './slowmo.js';
 
 const state = { mode: 'live', speed: '1/15' };
@@ -102,16 +102,15 @@ function renderLive(root, ctx, onSaved) {
     if (phase === 'idle' || phase === 'arming') {
       const ref = speeds.find((x) => x.label === state.speed)?.reference;
       el.innerHTML = `
-        <div class="panel">
-          <span class="label">Before you start</span>
+        ${howto('mic', 'Before you start', `Quiet spot · set ${esc(state.speed)} · wind · mic close`, `
           <ol class="steps" style="margin-top:12px">
             <li><b>Find a quiet spot.</b> No talking, music or traffic. The app listens for the shutter's two clicks.</li>
             <li><b>Set the camera to ${esc(state.speed)}.</b></li>
             <li><b>Wind the advance lever now</b> so the shutter is cocked. Don't fire yet.</li>
             <li><b>Hold the phone's bottom edge</b> (the microphone) a few centimetres from the camera. Don't rest the camera on the phone.</li>
           </ol>
+          `)}
           ${ref ? '<div class="notice">1/60s is close to the limit of sound timing. Treat it as a rough check, not a verdict.</div>' : ''}
-        </div>
         ${errorMsg ? `<div class="notice red">${esc(errorMsg)}</div>` : ''}
         <button class="btn primary block" data-act="arm" ${phase === 'arming' ? 'disabled' : ''}>${icon('mic')} ${phase === 'arming' ? 'Starting microphone…' : `Ready · listen for ${esc(state.speed)}`}</button>
         <p class="muted small" style="text-align:center;margin:0">It records one firing, then stops by itself.</p>
