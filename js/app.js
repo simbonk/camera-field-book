@@ -422,9 +422,27 @@ function overview(view, s, p) {
       <div class="seg" role="group" aria-label="Status">
         ${OUTCOMES.map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${(s.outcome || 'in_progress') === k}">${l}</button>`).join('')}
       </div>
-      ${s.outcome === 'purchased' ? `
-      <label class="field"><span class="label">Price paid</span>
-        <input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></label>` : ''}
+      <div class="grid2">
+        ${s.outcome === 'purchased' ? `
+        <label class="field"><span class="label">Price paid</span>
+          <input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></label>` : ''}
+        <label class="field"><span class="label">Asking price</span>
+          <input class="input num" data-d="askingPrice" inputmode="decimal" value="${esc(s.askingPrice ?? '')}" placeholder="${esc(money(450))}"></label>
+        <label class="field"><span class="label">Serial no.</span>
+          <input class="input num" data-d="serialNumber" autocapitalize="characters" value="${esc(s.serialNumber || '')}" placeholder="Optional"></label>
+        <label class="field"><span class="label">Where</span>
+          <input class="input" data-d="location" value="${esc(s.location || '')}" placeholder="Shop, market…"></label>
+      </div>
+      ${p.variants && p.variants.length ? `
+      <label class="field"><span class="label">Finder / variant</span>
+        <select class="input" data-d="variantNote">
+          <option value="">Not noted</option>
+          ${p.variants.map((v) => `<option ${s.variantNote === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+        </select></label>` : `
+      <label class="field"><span class="label">Variant note</span>
+        <input class="input" data-d="variantNote" value="${esc(s.variantNote || '')}" placeholder="Optional"></label>`}
+      ${(p.availableFinishes || []).length > 1 ? `
+      <div class="seg" role="group" aria-label="Finish">${p.availableFinishes.map((f) => `<button data-finish="${f}" aria-pressed="${s.finish === f}">${f === 'black' ? 'Black' : 'Silver & black'}</button>`).join('')}</div>` : ''}
       <label class="field"><span class="label">Notes</span>
         <textarea class="input grow-ta" data-f="notes" placeholder="Condition, what the seller said, why you bought or skipped it…">${esc(s.generalNotes || '')}</textarea></label>
 
@@ -451,6 +469,20 @@ function overview(view, s, p) {
       if (el.dataset.f === 'notes') s.generalNotes = el.value;
       else { const v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); s.pricePaid = isFinite(v) ? v : null; }
       clearTimeout(t); t = setTimeout(() => store.saveSession(s), 400);
+    }));
+    // Setup details: saved on change, then the header and icon are redrawn.
+    $$('[data-d]', view).forEach((el) => el.addEventListener('change', async () => {
+      const k = el.dataset.d;
+      if (k === 'askingPrice') { const v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); s.askingPrice = isFinite(v) ? v : null; }
+      else s[k] = el.value.trim();
+      await store.saveSession(s);
+      toast('Saved');
+      const y = $('main', app).scrollTop; workspace(s, 'overview'); $('main', app).scrollTop = y;
+    }));
+    $$('[data-finish]', view).forEach((b) => b.addEventListener('click', async () => {
+      s.finish = b.dataset.finish;
+      await store.saveSession(s);
+      const y = $('main', app).scrollTop; workspace(s, 'overview'); $('main', app).scrollTop = y;
     }));
     $('[data-act="delete"]', view).addEventListener('click', async () => {
       if (!confirm('Delete this camera and its inspection? This cannot be undone.')) return;
