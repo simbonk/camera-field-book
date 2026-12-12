@@ -11,7 +11,9 @@ import { shutterSummary, meterSummary, autoVerdict, verdictOf, TEST_IDS } from '
 
 const app = $('#app');
 let cleanup = null;
-const ui = { garageFilter: 'all', setup: null };
+const pref = (k, d) => { try { return localStorage.getItem(`fb.${k}`) || d; } catch { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(`fb.${k}`, v); } catch {} };
+const ui = { garageFilter: null, garageView: pref('view', 'grid'), garageSort: pref('sort', 'shelf'), setup: null };
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ---------- Router ----------
@@ -94,7 +96,25 @@ const STATUS = {
 };
 const TOOL_NAMES = { ev: 'EV reference', meter: 'Light meter test' };
 const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['passed', 'Skipped']];
-const FILTERS = [['all', 'All'], ['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped']];
+const FILTERS = [['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped'], ['all', 'All']];
+const SHELVES = [['top', 'Top shelf'], ['middle', 'Middle shelf'], ['bottom', 'Bottom shelf']];
+const SORTS = [['shelf', 'Shelf'], ['newest', 'Newest'], ['name', 'Name'], ['score', 'Score']];
+
+// Viewfinder-style segmented bar: lit segments for checks done; red when anything failed.
+function scoreBar(prog, fails) {
+  if (!prog) return '';
+  const n = 10; const lit = prog.total ? Math.round((prog.done / prog.total) * n) : 0;
+  return `<span class="vf ${fails ? 'has-fail' : prog.done === prog.total ? 'full' : ''}" aria-label="${prog.done} of ${prog.total} checks done">${Array.from({ length: n }, (_, i) => `<i class="${i < lit ? 'on' : ''}${i === lit - 1 ? ' vf-tip' : ''}"></i>`).join('')}</span>`;
+}
+// Two tiny dots: shutter and meter. Filled green = pass, red = fail, hollow = not run, dash = N/A.
+function testDots(s) {
+  const dot = (kind, sum, l) => {
+    const v = verdictOf(s, kind) || (sum ? sum.suggest : null);
+    const c = v === 'pass' ? 'ok' : v === 'fail' ? 'bad' : v === 'na' ? 'na' : '';
+    return `<span class="tdot ${c}" title="${l}: ${v || 'not run'}">${l}<i></i></span>`;
+  };
+  return `<span class="dots">${dot('shutter', shutterSummary(s), 'S')}${dot('meter', meterSummary(s), 'M')}</span>`;
+}
 const inFilter = (s, f) => f === 'all' || (f === 'owned' ? s.outcome === 'purchased' : f === 'skipped' ? s.outcome === 'passed' : s.outcome !== 'purchased' && s.outcome !== 'passed');
 const verdictBadge = (s, kind, sum) => {
   const v = verdictOf(s, kind);
@@ -109,34 +129,61 @@ const verdictBadge = (s, kind, sum) => {
 // ---------- Garage ----------
 function garage() {
   const all = store.getSessions();
+  if (!ui.garageFilter) ui.garageFilter = all.some((s) => s.outcome === 'purchased') || !all.length ? 'owned' : 'all';
   const f = ui.garageFilter;
-  const list = all.filter((s) => inFilter(s, f));
   const due = store.backupDue();
-
-  const card = (s) => {
+  // Frame numbers follow the order cameras were added: 01A, 02A…
+  const frame = new Map([...all].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '')).map((s, i) => [s.sessionId, `${String(i + 1).padStart(2, '0')}A`]));
+  const info = (s) => {
     const p = store.profileFor(s);
     const prog = p ? checklistProgress(s, p) : null;
-    const [st, stc] = STATUS[s.outcome] || STATUS.in_progress;
-    const sub = [s.serialNumber && `No. ${esc(s.serialNumber)}`, fmtDate(s.createdAt)].filter(Boolean).join(' · ');
-    return `
-    <a class="card" href="#/s/${s.sessionId}/overview">
-      <div class="icon">${iconFor(p, s.finish)}</div>
-      <div class="meta">
-        <div class="card-title"><h3>${esc(p ? p.name : s.cameraModelId)}</h3>${prog ? `<span class="prog num">${prog.done}/${prog.total}</span>` : ''}</div>
-        <div class="sub">${sub}</div>
-        <div class="badges">
-          <span class="badge ${stc}">${st}</span>
-          ${verdictBadge(s, 'shutter', shutterSummary(s))}
-          ${verdictBadge(s, 'meter', meterSummary(s))}
-        </div>
-      </div>
-    </a>`;
+    const fails = Object.values(s.checklist || {}).filter((v) => v.status === 'fail').length;
+    return { s, p, prog, fails, name: p ? p.name : s.cameraModelId, pct: prog && prog.total ? prog.done / prog.total : 0 };
   };
+  const rank = { top: 0, middle: 1, bottom: 2 };
+  const byNewest = (a, b) => (b.s.createdAt || '').localeCompare(a.s.createdAt || '');
+  const sorters = {
+    newest: byNewest,
+    name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) || byNewest(a, b),
+    score: (a, b) => (b.pct - a.pct) || (a.fails - b.fails) || byNewest(a, b),
+    shelf: (a, b) => ((rank[a.s.shelf] ?? 3) - (rank[b.s.shelf] ?? 3)) || byNewest(a, b),
+  };
+  const sort = sorters[ui.garageSort] ? ui.garageSort : 'shelf';
+  const list = all.filter((s) => inFilter(s, f)).map(info).sort(sorters[sort]);
+  const grid = ui.garageView !== 'list';
+
+  const statusTag = (s) => {
+    if (f !== 'all') return '';
+    const [st, stc] = STATUS[s.outcome] || STATUS.in_progress;
+    return `<span class="st-tag ${stc}">${st}</span>`;
+  };
+  const tile = ({ s, p, prog, fails, name }) => `
+    <a class="tile" href="#/s/${s.sessionId}/overview">
+      <div class="tile-top"><span class="frame num">${frame.get(s.sessionId)}</span>${prog ? `<span class="score num ${fails ? 'bad' : ''}">${prog.done}/${prog.total}</span>` : ''}</div>
+      <div class="tile-art">${iconFor(p, s.finish)}</div>
+      <div class="tile-name">${esc(name)}</div>
+      <div class="tile-foot">${testDots(s)}${statusTag(s)}</div>
+      ${scoreBar(prog, fails)}
+    </a>`;
+  const row = ({ s, p, prog, fails, name }) => `
+    <a class="mrow" href="#/s/${s.sessionId}/overview">
+      <span class="frame num">${frame.get(s.sessionId)}</span>
+      <span class="mrow-icon">${iconFor(p, s.finish)}</span>
+      <span class="mrow-main"><b>${esc(name)}</b><small class="num">${s.serialNumber ? `No. ${esc(s.serialNumber)}` : fmtDate(s.createdAt)}</small></span>
+      <span class="mrow-score">${scoreBar(prog, fails)}<small class="num ${fails ? 'bad' : ''}">${prog ? `${prog.done}/${prog.total}` : ''}</small></span>
+    </a>`;
+  const render = (items) => (grid ? `<div class="sheet-grid">${items.map(tile).join('')}</div>` : `<div class="manifest">${items.map(row).join('')}</div>`);
+  let body;
+  if (sort === 'shelf' && list.some((x) => x.s.shelf)) {
+    const groups = [...SHELVES, [null, 'Not shelved']].map(([k, l]) => [l, list.filter((x) => (x.s.shelf || null) === k)]).filter(([, xs]) => xs.length);
+    body = groups.map(([l, xs]) => `<div class="shelf"><div class="shelf-head"><span class="label">${l}</span><span class="rl"></span><span class="num muted small">${xs.length}</span></div>${render(xs)}</div>`).join('');
+  } else body = render(list);
 
   app.innerHTML = `
   <header class="topbar">
     <div class="topbar-row">
       <div class="title wordmark"><h1>Field&nbsp;Book</h1><span class="rl"></span></div>
+      <button class="iconbtn" data-act="view" aria-label="${grid ? 'Show as list' : 'Show as grid'}">${icon(grid ? 'rows' : 'grid')}</button>
       <button class="iconbtn" data-act="menu" aria-label="Menu" aria-haspopup="dialog">${icon('more')}</button>
     </div>
     <div class="filters" role="group" aria-label="Filter">
@@ -149,17 +196,18 @@ function garage() {
       <div class="small"><b>Back up your inspections.</b> ${due.last ? `${due.pending} inspection${due.pending === 1 ? '' : 's'} changed since your last backup on ${fmtDate(due.last)}.` : `You have ${due.pending} inspection${due.pending === 1 ? '' : 's'} and no backup yet.`} If the phone clears website data, a backup file is the only copy.</div>
       <div class="row"><button class="btn small primary" data-act="backup">${icon('download')} Back up</button><button class="btn small" data-act="snooze">Not now</button></div>
     </div>` : ''}
-    <div class="cards">
-      ${list.length ? list.map(card).join('') : `
+    ${list.length > 1 ? `<div class="sortbar" role="group" aria-label="Sort"><span class="label">Sort</span>${SORTS.map(([k, l]) => `<button data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}</div>` : ''}
+    ${list.length ? body : `
         <div class="empty">
           ${iconFor(store.getProfile('nikon-f3'), 'black')}
           <p>${!all.length ? 'No cameras yet. Start an inspection when you are standing in front of one.' : { owned: 'No cameras you own yet.', considering: "No cameras you're considering right now.", skipped: 'No skipped cameras.' }[f] || 'Nothing here yet.'}</p>
         </div>`}
-    </div>
   </main>
   <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} New inspection</a></div>`;
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
+  $$('[data-sort]', app).forEach((b) => b.addEventListener('click', () => { ui.garageSort = b.dataset.sort; setPref('sort', ui.garageSort); garage(); }));
+  $('[data-act="view"]', app).addEventListener('click', () => { ui.garageView = grid ? 'list' : 'grid'; setPref('view', ui.garageView); garage(); });
   $('[data-act="menu"]', app).addEventListener('click', openMenu);
   $('[data-act="backup"]', app)?.addEventListener('click', () => backUp().then(garage));
   $('[data-act="snooze"]', app)?.addEventListener('click', () => { store.snoozeBackup(30); garage(); });
@@ -291,8 +339,9 @@ function help(query) {
         <li>Tap <b>New inspection</b>, then pick the camera. Type in the filter box (for example "nikon" or "f3") to narrow the list.</li>
         <li>Choose the finish and finder, add the serial number and asking price if you have them, then tap <b>Start inspection</b>.</li>
         <li>Work down the <b>Checklist</b>. Mark each item <b>Pass</b>, <b>Fail</b> or <b>N/A</b> (when it doesn't apply to this camera). Use the pencil to add a note.</li>
-        <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, and keep the price, serial, where you found it and your notes.</li>
+        <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes.</li>
       </ol>
+      <p style="margin:0">On Home, switch between the contact sheet and the list with the button beside •••, and sort by shelf, newest, name or score. The bar under each camera fills as you work through its checks and turns red at the end if anything failed; the S and M dots show the shutter and meter results.</p>
       <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
     `, s0 === 'start' || (!s0 && !store.getSessions().length))}
 
@@ -517,6 +566,8 @@ function overview(view, s, p) {
       <div class="seg" role="group" aria-label="Status">
         ${OUTCOMES.map(([k, l]) => `<button data-outcome="${k}" aria-pressed="${(s.outcome || 'in_progress') === k}">${l}</button>`).join('')}
       </div>
+      <div class="field"><span class="label">Shelf · your rating</span>
+        <div class="seg shelf-seg" role="group" aria-label="Shelf">${SHELVES.map(([k, l]) => `<button data-shelf="${k}" aria-pressed="${s.shelf === k}">${l.replace(' shelf', '')}</button>`).join('')}</div></div>
       <div class="grid2">
         ${s.outcome === 'purchased' ? `
         <label class="field"><span class="label">Price paid</span>
@@ -552,6 +603,11 @@ function overview(view, s, p) {
       <button class="btn block danger-soft" data-act="delete" style="margin-top:18px">${icon('trash')} Delete this camera</button>
     </div>`;
 
+    $$('[data-shelf]', view).forEach((b) => b.addEventListener('click', async () => {
+      s.shelf = s.shelf === b.dataset.shelf ? null : b.dataset.shelf;
+      await store.saveSession(s);
+      $$('[data-shelf]', view).forEach((x) => x.setAttribute('aria-pressed', x.dataset.shelf === s.shelf));
+    }));
     $$('[data-outcome]', view).forEach((b) => b.addEventListener('click', async () => {
       s.outcome = b.dataset.outcome;
       if (s.outcome === 'purchased' && s.pricePaid == null) s.pricePaid = s.askingPrice ?? null;

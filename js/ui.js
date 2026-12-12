@@ -9,6 +9,8 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   battery: '<rect x="3" y="7" width="16" height="10" rx="1.5"/><path d="M21 10.5v3M6 10v4M9 10v4"/>',
   shutter: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5l3 7.5M20.5 12l-7.5 3M12 20.5l-3-7.5M3.5 12l7.5-3"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
   tools: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L21 21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
