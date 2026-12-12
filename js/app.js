@@ -358,17 +358,18 @@ function help(query) {
   const sk = (d) => `<svg class="ico-inline" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const SAF = {
     menu: sk('<path d="M5 7h14M5 12h11M5 17h7"/>'),
-    dots: sk('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'),
     share: sk('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M8.5 10H6.5v10h11V10h-2"/>'),
     add: sk('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'),
   };
   const iosSteps = `
       <ol class="steps">
         <li>Open Field Book in <b>Safari</b>.</li>
-        <li>Tap the menu button ${SAF.menu} at the left of the address bar (some layouts show ${SAF.dots} instead), then tap <b>Share</b> ${SAF.share}. On iOS 18 and earlier, tap the ${SAF.share} <b>Share</b> button in the toolbar instead.</li>
-        <li>Tap <b>View More</b> if you see it, then scroll down and tap ${SAF.add} <b>Add to Home Screen</b>.</li>
-        <li>Leave <b>Open as Web App</b> on if it's shown, then tap <b>Add</b>.</li>
-      </ol>`;
+        <li>Tap the menu button ${SAF.menu} at the left of the address bar.</li>
+        <li>Tap <b>Share</b> ${SAF.share}.</li>
+        <li>Tap <b>View More</b>.</li>
+        <li>Tap ${SAF.add} <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      </ol>
+      <p class="muted small" style="margin:0">On iOS 18 and earlier, tap the ${SAF.share} <b>Share</b> button in the toolbar, then scroll down to <b>Add to Home Screen</b>.</p>`;
   const sec = (id, title, body, open = false) => `
     <details class="panel help-sec" id="${id}" ${open ? 'open' : ''}>
       <summary><span class="label">${title}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
