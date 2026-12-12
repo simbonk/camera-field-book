@@ -5,7 +5,7 @@ import { shutterSummary, meterSummary, TEST_IDS } from '../tests.js';
 
 export function checklistProgress(s, p) {
   const ids = [TEST_IDS.shutter, TEST_IDS.meter, ...(p.quirks || []).map((q) => q.id), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
-  const done = ids.filter((id) => s.checklist?.[id]?.status === 'pass' || s.checklist?.[id]?.status === 'fail').length;
+  const done = ids.filter((id) => ['pass', 'fail', 'na'].includes(s.checklist?.[id]?.status)).length;
   return { done, total: 2 + (p.quirks || []).length + UNIVERSAL_COUNT };
 }
 
@@ -35,10 +35,10 @@ export function renderChecklist(root, ctx, onChange) {
 
   const item = ({ id, title, how, detail, freq, sev, warn, test, sum, run }) => {
     const st = s.checklist[id] || {};
-    const collapsed = st.status === 'pass' && !expanded.has(id);
+    const collapsed = (st.status === 'pass' || st.status === 'na') && !expanded.has(id);
     return `
     <div class="check ${warn ? 'warn-item' : ''} ${st.status ? `st-${st.status}` : ''} ${collapsed ? 'collapsed' : ''}" data-id="${esc(id)}">
-      <button class="mini" data-act="expand"><span class="ok">✓</span><span class="ttl">${esc(title)}</span>${st.note ? icon('note') : ''}</button>
+      <button class="mini" data-act="expand"><span class="ok">${st.status === 'na' ? 'N/A' : '✓'}</span><span class="ttl">${esc(title)}</span>${st.note ? icon('note') : ''}</button>
       <div class="head">
         <h3>${esc(title)}</h3>
         ${st.status === 'fail' ? '<span class="tag fail">Failed</span>' : warn ? '<span class="tag caution">Caution</span>' : test ? '<span class="tag">Test</span>' : freq ? `<span class="tag">${FREQ_LABEL[freq] || ''}${sev === 'high' ? ' · High risk' : ''}</span>` : ''}
@@ -49,6 +49,7 @@ export function renderChecklist(root, ctx, onChange) {
       <div class="acts">
         <button data-set="pass" ${st.status === 'pass' ? 'data-on="pass"' : ''} aria-pressed="${st.status === 'pass'}">${icon('check')} Pass</button>
         <button data-set="fail" ${st.status === 'fail' ? 'data-on="fail"' : ''} aria-pressed="${st.status === 'fail'}">${icon('x')} Fail</button>
+        <button data-set="na" ${st.status === 'na' ? 'data-on="na"' : ''} aria-pressed="${st.status === 'na'}" aria-label="Not applicable">N/A</button>
         <button data-set="note" ${st.note ? 'data-on="note"' : ''} aria-label="Add note">${icon('note')}</button>
       </div>
       <textarea class="input ${st.note ? '' : 'hidden'}" placeholder="Note">${esc(st.note || '')}</textarea>
@@ -101,21 +102,21 @@ export function renderChecklist(root, ctx, onChange) {
       cur.status = cur.status === kind ? undefined : kind;
       delete cur.auto;
       if (!cur.status && !cur.note) delete s.checklist[id]; else s.checklist[id] = cur;
-      el.classList.remove('st-pass', 'st-fail');
+      el.classList.remove('st-pass', 'st-fail', 'st-na');
       if (cur.status) el.classList.add(`st-${cur.status}`);
       const tag = $('.head .tag', el);
       if (tag && cur.status === 'fail') { tag.className = 'tag fail'; tag.textContent = 'Failed'; }
-      $$('[data-set="pass"],[data-set="fail"]', el).forEach((x) => {
+      $$('[data-set="pass"],[data-set="fail"],[data-set="na"]', el).forEach((x) => {
         const on = cur.status === x.dataset.set;
         x.setAttribute('aria-pressed', on);
         if (on) x.dataset.on = x.dataset.set; else delete x.dataset.on;
       });
       if (cur.status === 'fail' && navigator.vibrate) navigator.vibrate(20);
-      if (cur.status === 'pass') {
+      if (cur.status === 'pass' || cur.status === 'na') {
         expanded.delete(id);
         const mini = $('.mini', el);
-        mini.innerHTML = `<span class="ok">✓</span><span class="ttl">${esc($('h3', el).textContent)}</span>${cur.note ? icon('note') : ''}`;
-        setTimeout(() => { if (s.checklist[id]?.status === 'pass') el.classList.add('collapsed'); }, 220);
+        mini.innerHTML = `<span class="ok">${cur.status === 'na' ? 'N/A' : '✓'}</span><span class="ttl">${esc($('h3', el).textContent)}</span>${cur.note ? icon('note') : ''}`;
+        setTimeout(() => { if (['pass', 'na'].includes(s.checklist[id]?.status)) el.classList.add('collapsed'); }, 220);
       }
       ctx.save();
       onChange && onChange();

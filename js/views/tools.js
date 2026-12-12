@@ -28,6 +28,7 @@ export function renderTools(root, ctx = {}) {
   const toolsBase = ctx.quick ? '#/quick/tools' : ctx.session ? `#/s/${ctx.session.sessionId}/tools` : '#/quick/tools';
   const pill = (kind) => {
     const v = verdictOf(ctx.session, kind);
+    if (v === 'na') return '<span class="vd">N/A</span>';
     return v ? `<span class="vd ${v === 'pass' ? 'ok' : 'bad'}">${v === 'pass' ? 'Pass' : 'Fail'}</span>` : '<span class="vd">Not run</span>';
   };
   const leaveSub = () => { if (stopMeter) { stopMeter(); stopMeter = null; } };

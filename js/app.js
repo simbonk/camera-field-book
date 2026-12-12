@@ -90,6 +90,7 @@ const verdictBadge = (s, kind, sum) => {
   const label = kind === 'shutter' ? 'Shutter' : 'Meter';
   if (v === 'fail') return `<span class="badge bad">${label} ✕${kind === 'meter' && sum ? ` ${sum.ev}` : ''}</span>`;
   if (v === 'pass') return `<span class="badge ok">${label} ✓</span>`;
+  if (v === 'na') return '';
   return sum ? `<span class="badge ${sum.cls}">${sum.short}</span>` : '';
 };
 
@@ -289,14 +290,17 @@ function help(query) {
 
 // ---------- New inspection, step 1: pick a camera ----------
 function picker() {
-  const profiles = store.getProfiles();
+  const profiles = [...store.getProfiles()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   const st = ui.setup;
   app.innerHTML = `
   ${topbar({ back: '/', kicker: 'New inspection · step 1 of 2', title: 'Choose a camera' })}
   <main class="view">
+    <label class="search-in"><span class="sr">Filter cameras</span>
+      <input class="input" id="pick-q" type="search" placeholder="Filter: Nikon, F3, Instax…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(ui.pickQuery || '')}"></label>
+    <p class="muted small hidden" id="pick-none" style="margin:4px 0 10px">No camera matches. Add it below.</p>
     <div class="picker">
       ${profiles.map((m) => `
-        <a class="pick" href="#/new/${encodeURIComponent(m.id)}" aria-pressed="${st && st.modelId === m.id}">
+        <a class="pick" data-q="${esc([m.name, m.brand, m.id, (m.variants || []).join(' ')].join(' ').toLowerCase())}" href="#/new/${encodeURIComponent(m.id)}" aria-pressed="${st && st.modelId === m.id}">
           <div class="icon">${iconFor(m, m.availableFinishes.includes('silver-black') ? 'silver-black' : m.availableFinishes[0])}</div>
           <div class="name">${esc(m.name)}</div>
           <div class="tag">${m.custom ? 'Custom' : m.overridden ? 'Customized' : esc(m.maxShutterSpeed ? `${m.shutterType} · ${m.maxShutterSpeed}` : m.shutterType)}</div>
@@ -305,6 +309,16 @@ function picker() {
       <a class="pick add" href="#/import?back=new">${icon('plus')}<div class="name">Add / custom camera</div></a>
     </div>
   </main>`;
+  const q = $('#pick-q', app);
+  const apply = () => {
+    ui.pickQuery = q.value;
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    $$('.pick[data-q]', app).forEach((el) => { const on = words.every((w) => el.dataset.q.includes(w)); el.classList.toggle('hidden', !on); if (on) shown++; });
+    $('#pick-none', app).classList.toggle('hidden', shown > 0);
+  };
+  q.addEventListener('input', apply);
+  apply();
 }
 
 // ---------- New inspection, step 2: set up the chosen body ----------
@@ -422,6 +436,7 @@ function overview(view, s, p) {
   const verdict = (kind, sum) => {
     const v = verdictOf(s, kind);
     if (v === 'pass') return '<span class="vd ok">Pass</span>';
+    if (v === 'na') return '<span class="vd">N/A</span>';
     if (v === 'fail') return `<span class="vd bad">Fail${kind === 'meter' && sum ? ` ${sum.ev}` : ''}</span>`;
     return sum ? `<span class="vd ${sum.cls}">${kind === 'meter' ? sum.ev : 'Check'}</span>` : '<span class="vd">Not run</span>';
   };
@@ -526,7 +541,8 @@ function testScreen(s, kind, query) {
     $('#verdict', app).innerHTML = `
       <span class="label grow">Verdict${cur.auto ? ' · from results' : ''}</span>
       <button data-v="pass" aria-pressed="${cur.status === 'pass'}" ${cur.status === 'pass' ? 'data-on="pass"' : ''}>${icon('check')} Pass</button>
-      <button data-v="fail" aria-pressed="${cur.status === 'fail'}" ${cur.status === 'fail' ? 'data-on="fail"' : ''}>${icon('x')} Fail</button>`;
+      <button data-v="fail" aria-pressed="${cur.status === 'fail'}" ${cur.status === 'fail' ? 'data-on="fail"' : ''}>${icon('x')} Fail</button>
+      <button data-v="na" aria-pressed="${cur.status === 'na'}" ${cur.status === 'na' ? 'data-on="na"' : ''} aria-label="Not applicable">N/A</button>`;
     $$('[data-v]', app).forEach((b) => b.addEventListener('click', async () => {
       s.checklist = s.checklist || {};
       const c = s.checklist[id] || {};

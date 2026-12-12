@@ -586,9 +586,9 @@ main.view { overflow-x: hidden; }
 .check.st-fail { border-left-color: var(--red); border-color: rgba(217,43,43,.55); }
 .check.warn-item { border-left-color: var(--amber); border-color: rgba(240,168,28,.45); }
 .check.collapsed .mini .ok { color: #5ec27a; }
-.tag { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; padding: 3px 7px; border-radius: 10px; border: 1px solid var(--line-2); color: var(--ink-3); }
-.tag.fail { color: #ff8a95; border-color: rgba(217,43,43,.6); }
-.tag.caution { color: var(--amber); border-color: rgba(240,168,28,.6); }
+.check .tag { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; padding: 3px 7px; border-radius: 10px; border: 1px solid var(--line-2); color: var(--ink-3); }
+.check .tag.fail { color: #ff8a95; border-color: rgba(217,43,43,.6); }
+.check .tag.caution { color: var(--amber); border-color: rgba(240,168,28,.6); }
 
 /* Delete as a quiet destructive button */
 .btn.danger-soft { background: rgba(217,43,43,.08); border: 1px solid rgba(217,43,43,.45); color: #ff8a95; text-decoration: none; }
@@ -602,3 +602,17 @@ main.view { overflow-x: hidden; }
 /* Tip callout */
 .tip-callout { font-size: 14px; color: var(--ink-2); padding: 10px 12px; border-radius: var(--radius); background: var(--panel-2); border: 1px solid var(--line-2); }
 .tip-callout b:first-child { color: var(--ink); margin-right: 6px; text-transform: uppercase; font-size: 11px; letter-spacing: .14em; }
+
+/* N/A */
+.check .acts { grid-template-columns: 1fr 1fr 60px 56px; }
+.check .acts button[data-set="na"] { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.check .acts button[data-on="na"] { background: var(--panel-2); color: var(--ink); border-color: var(--ink-3); }
+.check.st-na { border-left-color: var(--ink-3); }
+.check.collapsed.st-na .mini .ok { color: var(--ink-3); font-size: 11px; letter-spacing: .08em; }
+.verdict-bar button[data-on="na"] { border-color: var(--ink-3); background: var(--panel-2); }
+
+/* Picker filter */
+.search-in { display: block; margin-bottom: 12px; }
+.search-in .input { width: 100%; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pick.hidden { display: none; }
