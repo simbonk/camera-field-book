@@ -81,7 +81,7 @@ const STATUS = {
   passed: ['Skipped', ''],
   in_progress: ['Considering', 'warn'],
 };
-const OUTCOMES = [['in_progress', 'Considering'], ['purchased', 'Owned'], ['passed', 'Skipped']];
+const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['passed', 'Skipped']];
 const FILTERS = [['all', 'All'], ['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped']];
 const inFilter = (s, f) => f === 'all' || (f === 'owned' ? s.outcome === 'purchased' : f === 'skipped' ? s.outcome === 'passed' : s.outcome !== 'purchased' && s.outcome !== 'passed');
 const verdictBadge = (s, kind, sum) => {
@@ -103,14 +103,13 @@ function garage() {
     const p = store.getProfile(s.cameraModelId);
     const prog = p ? checklistProgress(s, p) : null;
     const [st, stc] = STATUS[s.outcome] || STATUS.in_progress;
-    const sub = [s.serialNumber && `No. ${esc(s.serialNumber)}`, fmtDate(s.createdAt), s.location && esc(s.location)].filter(Boolean).join(' · ');
-    const price = s.outcome === 'purchased' && s.pricePaid != null ? money(s.pricePaid) : money(s.askingPrice);
+    const sub = [s.serialNumber && `No. ${esc(s.serialNumber)}`, fmtDate(s.createdAt)].filter(Boolean).join(' · ');
     return `
     <a class="card" href="#/s/${s.sessionId}/overview">
       <div class="icon">${iconFor(p, s.finish)}</div>
       <div class="meta">
         <div class="card-title"><h3>${esc(p ? p.name : s.cameraModelId)}</h3>${prog ? `<span class="prog num">${prog.done}/${prog.total}</span>` : ''}</div>
-        <div class="sub">${sub}${price ? ` · <span class="num">${price}</span>` : ''}</div>
+        <div class="sub">${sub}</div>
         <div class="badges">
           <span class="badge ${stc}">${st}</span>
           ${verdictBadge(s, 'shutter', shutterSummary(s))}
