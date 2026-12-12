@@ -3,6 +3,14 @@ import * as store from '../store.js';
 import { sanitizeSVG } from '../icons.js';
 import { profileToJSON, sortQuirks } from '../cameras.js';
 import { esc, $, icon, toast, copyText } from '../ui.js';
+import { UNIVERSAL } from '../checklist.js';
+
+// The checks every camera already gets, listed in the prompt so the AI doesn't repeat them.
+const STANDARD_CHECKS = () => [
+  'Shutter test: the app times each shutter speed by sound or slow-mo video and checks for capping',
+  'Light meter test: the app compares the camera\'s meter with a reading from a phone photo',
+  ...UNIVERSAL.flatMap((g) => g.items.map(([, title]) => `${g.group}: ${title}`)),
+].map((t) => `- ${t}`).join('\n');
 
 export function buildPrompt(name) {
   const n = name.trim() || '{{CAMERA_NAME}}';
@@ -58,7 +66,10 @@ House style for an SLR or rangefinder (use only what fits this camera):
 - Accents: at most one or two small coloured marks, only where the real camera has them (for example a red grip stripe #d92b2b).
 Include one SVG string per finish listed in availableFinishes, using single quotes for attributes inside the SVG. If the camera only comes in one colour scheme that is neither black nor silver (for example white), list only "black" in availableFinishes and draw it in its real colours under "black".
 
-For quirks, research real-world repair and buyer issues for ${n} and sort them from most common to rarest using "frequency": "common" | "moderate" | "rare" and "severity": "high" | "medium" | "low". Each quirk must include a concrete, physical howToTest instruction a buyer can perform in 30 seconds without film. Give 4 to 8 quirks.`;
+For quirks, research real-world repair and buyer issues for ${n} and sort them from most common to rarest using "frequency": "common" | "moderate" | "rare" and "severity": "high" | "medium" | "low". Each quirk must include a concrete, physical howToTest instruction a buyer can perform in 30 seconds without film. Give 4 to 8 quirks.
+
+The app already runs these standard checks on every camera. Do NOT add quirks that repeat them. Only add a quirk on the same topic when this model has its own specific failure there (for example a known electronic shutter fault, or a meter that dies in a particular way), and then name that model-specific fault and give its specific test:
+${STANDARD_CHECKS()}`;
 }
 
 const ENUMS = {
