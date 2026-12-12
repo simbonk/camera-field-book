@@ -9,7 +9,13 @@ export function buildPrompt(name) {
   return `You are generating a JSON camera profile for a field inspection app for used analog cameras.
 Target Camera: ${n}
 
-Return ONLY a single valid JSON object (no markdown fences, no commentary) matching this exact schema:
+Output rules (the app reads your reply directly, so these matter):
+- Reply with ONE JSON object and nothing else: no code fences, no headings, no explanation before or after.
+- Plain text only. Do not turn anything into a link, and do not write any URLs anywhere.
+- Use straight double quotes for JSON and single quotes for attributes inside the SVG strings.
+- Do not put an xmlns attribute on the <svg> tags; the app adds it.
+
+Schema:
 {
   "id": "kebab-case-id, e.g. olympus-om-1",
   "name": "Display name",
@@ -22,8 +28,8 @@ Return ONLY a single valid JSON object (no markdown fences, no commentary) match
   "variants": ["optional finder or model variants"],
   "svg": {
     "viewBox": "0 0 120 80",
-    "silverBlack": "<svg viewBox='0 0 120 80' xmlns='http://www.w3.org/2000/svg'>...</svg>",
-    "black": "<svg viewBox='0 0 120 80' xmlns='http://www.w3.org/2000/svg'>...</svg>"
+    "silverBlack": "<svg viewBox='0 0 120 80'>...</svg>",
+    "black": "<svg viewBox='0 0 120 80'>...</svg>"
   },
   "quirks": [
     { "id": "short-kebab-id", "frequency": "common" | "moderate" | "rare", "severity": "high" | "medium" | "low",
@@ -56,28 +62,60 @@ const ENUMS = {
 
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 
+// Undo what chat apps do to a reply: code fences, prose around the JSON, smart quotes,
+// auto-linked URLs ([x](y)), HTML-escaped tags and trailing commas.
+export function parseLoose(text) {
+  let raw = String(text || '').replace(/\r/g, '').trim();
+  raw = raw.replace(/```[a-z]*\n?/gi, '');
+  raw = raw.replace(/\[([^\]\n]*)\]\((https?:\/\/[^)\s]+)\)/g, '$2');
+  raw = raw.replace(/<(https?:\/\/[^>\s]+)>/g, '$1');
+  raw = raw.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  const a = raw.indexOf('{'); const b = raw.lastIndexOf('}');
+  if (a < 0 || b < a) return { error: "No JSON found. Paste the AI's whole reply, from the first { to the last }." };
+  let body = raw.slice(a, b + 1).replace(/,\s*([}\]])/g, '$1');
+  try { return { data: JSON.parse(body) }; } catch (e) {
+    const m = /position (\d+)/.exec(e.message);
+    if (m) {
+      const pos = Number(m[1]);
+      const line = body.slice(0, pos).split('\n').length;
+      const near = body.slice(Math.max(0, pos - 30), pos + 30).replace(/\s+/g, ' ');
+      return { error: `The JSON is broken on line ${line}, near: …${near}… Often a missing comma or quote; ask the AI to send the JSON again.` };
+    }
+    return { error: `The JSON couldn't be read (${e.message}). Ask the AI to send the JSON again, with nothing else.` };
+  }
+}
+
+// Make a pasted SVG string parseable: unescape &lt;tags&gt;, unwrap links, and set the one
+// namespace the app accepts.
+export function tidySVG(svg) {
+  let s = String(svg).trim(); const changes = [];
+  if (/^&lt;svg/i.test(s)) { s = s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); changes.push('unescaped tags'); }
+  const before = s;
+  s = s.replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, '$2');
+  s = s.replace(/\sxmlns\s*=\s*(['"])[^'"]*\1/gi, '');
+  s = s.replace(/<svg\b/i, "<svg xmlns='http://www.w3.org/2000/svg'");
+  if (/xmlns\s*=\s*['"](?!http:\/\/www\.w3\.org\/2000\/svg['"])/i.test(before)) changes.push('fixed the SVG namespace');
+  return { svg: s, changed: changes.join(', ') };
+}
+
 export function validateProfile(text, { forceId } = {}) {
   const errors = [];
   const warnings = [];
-  let raw = String(text || '').trim();
-  raw = raw.replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
-  const a = raw.indexOf('{'); const b = raw.lastIndexOf('}');
-  if (a < 0 || b < a) return { errors: ['No JSON object found. Paste the whole reply from the AI.'] };
-  let data;
-  try { data = JSON.parse(raw.slice(a, b + 1)); }
-  catch (e) { return { errors: [`JSON could not be parsed: ${e.message}`] }; }
+  const { data, error } = parseLoose(text);
+  if (error) return { errors: [error] };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { errors: ['The reply is not a single camera profile. Paste the one JSON object the AI returned.'] };
 
   const p = {};
   p.name = String(data.name || '').trim().slice(0, 60);
-  if (!p.name) errors.push('Missing "name".');
+  if (!p.name) errors.push('name: missing. Add the camera\'s display name, e.g. "Nikon F100".');
   p.brand = String(data.brand || '').trim().slice(0, 40);
   p.id = forceId || slug(data.id || p.name);
-  if (!p.id) errors.push('Missing "id".');
+  if (!p.id) errors.push('id: missing. Add a short kebab-case id, e.g. "nikon-f100".');
   if (forceId && data.id && slug(data.id) !== forceId) warnings.push(`id changed to "${forceId}" so it overrides the built-in profile.`);
 
   for (const k of ['shutterOrientation', 'shutterType']) {
     const v = String(data[k] || '').toLowerCase();
-    if (!ENUMS[k].includes(v)) errors.push(`"${k}" must be one of ${ENUMS[k].join(', ')}.`);
+    if (!ENUMS[k].includes(v)) errors.push(`${k}: ${v ? `"${v}" isn't allowed` : 'missing'}. Use one of: ${ENUMS[k].join(', ')}.`);
     p[k] = v;
   }
   p.maxShutterSpeed = String(data.maxShutterSpeed || '').slice(0, 12);
@@ -86,7 +124,7 @@ export function validateProfile(text, { forceId } = {}) {
   if (data.shutterNote) p.shutterNote = String(data.shutterNote).slice(0, 80);
 
   const fin = Array.isArray(data.availableFinishes) ? data.availableFinishes.filter((f) => f === 'silver-black' || f === 'black') : [];
-  if (!fin.length) errors.push('"availableFinishes" must include "silver-black" and/or "black".');
+  if (!fin.length) errors.push('availableFinishes: needs "black", "silver-black" or both, e.g. ["black"].');
   p.availableFinishes = [...new Set(fin)];
 
   p.svg = { viewBox: '0 0 120 80' };
@@ -94,24 +132,27 @@ export function validateProfile(text, { forceId } = {}) {
   for (const f of p.availableFinishes) {
     const key = f === 'black' ? 'black' : 'silverBlack';
     const rawSvg = svgIn[key] || svgIn[f];
-    if (!rawSvg) { errors.push(`Missing svg.${key} for the ${f} finish.`); continue; }
-    const r = sanitizeSVG(rawSvg);
-    if (!r.svg) { errors.push(`svg.${key}: ${r.issues.join('; ')}`); continue; }
-    r.issues.forEach((i) => errors.push(`svg.${key}: ${i}`));
+    if (!rawSvg) { errors.push(`svg.${key}: missing. The ${f === 'black' ? 'black' : 'silver & black'} finish is listed but has no drawing.`); continue; }
+    const fixed = tidySVG(rawSvg);
+    if (fixed.changed) warnings.push(`svg.${key}: tidied (${fixed.changed}).`);
+    const r = sanitizeSVG(fixed.svg);
+    if (!r.svg) { errors.push(`svg.${key}: the drawing couldn't be read (${r.issues.join('; ')}). Ask the AI to redo just this SVG.`); continue; }
+    r.issues.forEach((i) => errors.push(`svg.${key}: ${i}.`));
     if (r.stripped) warnings.push(`svg.${key}: removed ${r.stripped} unsafe element(s) or attribute(s).`);
     p.svg[key] = r.svg;
   }
 
   const quirks = Array.isArray(data.quirks) ? data.quirks : [];
-  if (!quirks.length) errors.push('"quirks" must be a non-empty array.');
+  if (!quirks.length) errors.push('quirks: none found. The profile needs at least one quirk.');
   const seen = new Set();
   p.quirks = quirks.slice(0, 20).map((q, i) => {
     const fq = String(q.frequency || '').toLowerCase();
     const sv = String(q.severity || '').toLowerCase();
-    if (!ENUMS.frequency.includes(fq)) errors.push(`Quirk ${i + 1}: frequency must be common, moderate or rare.`);
-    if (!ENUMS.severity.includes(sv)) errors.push(`Quirk ${i + 1}: severity must be high, medium or low.`);
-    if (!q.title) errors.push(`Quirk ${i + 1}: missing title.`);
-    if (!q.howToTest) errors.push(`Quirk ${i + 1}: missing howToTest.`);
+    const who = `quirks[${i + 1}]${q.title ? ` "${String(q.title).slice(0, 40)}"` : ''}`;
+    if (!ENUMS.frequency.includes(fq)) errors.push(`${who}: frequency ${fq ? `"${fq}" isn't allowed` : 'is missing'}. Use common, moderate or rare.`);
+    if (!ENUMS.severity.includes(sv)) errors.push(`${who}: severity ${sv ? `"${sv}" isn't allowed` : 'is missing'}. Use high, medium or low.`);
+    if (!q.title) errors.push(`${who}: title is missing.`);
+    if (!q.howToTest) errors.push(`${who}: howToTest is missing.`);
     let id = slug(q.id) || `${p.id}-${slug(q.title) || i}`;
     while (seen.has(id)) id += '-x';
     seen.add(id);
