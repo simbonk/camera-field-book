@@ -3,6 +3,28 @@ import { db, uuid } from './db.js';
 import { BUILT_INS } from './cameras.js';
 
 let profiles = [];
+// Backup bookkeeping: when data last changed and when it was last backed up.
+const LS = { changed: 'fb.changedAt', backup: 'fb.lastBackup', snooze: 'fb.backupSnooze' };
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const touch = () => lsSet(LS.changed, new Date().toISOString());
+export const lastBackup = () => lsGet(LS.backup);
+export function markBackedUp() { lsSet(LS.backup, new Date().toISOString()); lsSet(LS.snooze, ''); }
+export function snoozeBackup(days = 3) { lsSet(LS.snooze, new Date(Date.now() + days * 864e5).toISOString()); }
+// Ask for a backup when there are changes since the last one and it has been a while.
+export function backupDue() {
+  if (!sessions.length) return null;
+  const last = lsGet(LS.backup);
+  const changed = lsGet(LS.changed) || sessions[0].updatedAt || sessions[0].createdAt;
+  if (last && changed && changed <= last) return null;
+  const snooze = lsGet(LS.snooze);
+  if (snooze && snooze > new Date().toISOString()) return null;
+  const since = last || sessions.reduce((m, s) => (s.createdAt < m ? s.createdAt : m), sessions[0].createdAt);
+  const days = (Date.now() - new Date(since)) / 864e5;
+  const pending = last ? sessions.filter((s) => (s.updatedAt || s.createdAt) > last).length : sessions.length;
+  if (days >= 7 || (!last && sessions.length >= 3)) return { last, pending, days: Math.floor(days) };
+  return null;
+}
 let sessions = [];
 
 export async function load() {
@@ -23,11 +45,13 @@ export async function saveProfile(p) {
   const clean = { ...p };
   delete clean.builtIn; delete clean.overridden; delete clean.custom; delete clean.icon; delete clean.builtInId;
   await db.put('profiles', clean);
+  touch();
   await load();
 }
 
 export async function deleteProfile(id) {
   await db.del('profiles', id);
+  touch();
   await load();
 }
 
@@ -69,12 +93,14 @@ export function newSession(fields) {
 export async function saveSession(s) {
   s.updatedAt = new Date().toISOString();
   await db.put('sessions', s);
+  touch();
   const i = sessions.findIndex((x) => x.sessionId === s.sessionId);
   if (i >= 0) sessions[i] = s; else sessions.unshift(s);
 }
 
 export async function deleteSession(id) {
   await db.del('sessions', id);
+  touch();
   sessions = sessions.filter((s) => s.sessionId !== id);
 }
 

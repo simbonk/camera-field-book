@@ -1,69 +1,84 @@
-# Field Book · Analog Camera Field Inspector
+# Field Book
 
-An offline-first Progressive Web App for inspecting and buying used 35mm cameras on site: estate sales, basements, antique malls. No backend and no build step; it is vanilla HTML, CSS and JavaScript (ES modules).
+A pocket inspection kit for buying used film cameras. Field Book walks you through a camera's known faults, times the shutter, checks the light meter, and keeps notes on what you bought or passed on. It runs in the phone's browser, works offline once loaded, and keeps everything on the device.
 
-## Run it
+**Live app:** https://camera-field-book.vercel.app
 
-Any static file server works. Service workers and sensors need HTTPS or `localhost`.
+## Install it on your phone
+
+Open the live link, then add it to the Home Screen. It then opens full screen, works with no signal, and its data is safer from browser clean-ups.
+
+- **iPhone / iPad (iOS 26):** in Safari tap **•••** beside the address bar, then **Share**, then **View More**. Choose **Add to Home Screen**, keep **Open as Web App** on, and tap **Add**.
+- **iPhone / iPad (iOS 18 and earlier):** in Safari tap **Share** in the toolbar, then **Add to Home Screen**, then **Add**.
+- **Android (Chrome):** tap **⋮**, then **Add to Home screen** or **Install app**.
+
+The Home Screen app keeps its own data, separate from the browser tab. If you started in the browser, back up there and restore in the installed app.
+
+## What it does
+
+- **Garage.** Every camera you've looked at, filtered by All, Owned, Considering or Skipped. Each card shows checklist progress and the shutter and meter results.
+- **Inspection.** Pick a camera (12 built in, sorted A–Z with a filter box), set the finish and finder, and note the serial, asking price and where you found it.
+  - **Overview:** status, prices, serial, variant, finish, notes and the test results.
+  - **Checklist:** the shutter and light meter tests first, then the model's known faults (most common first), then general checks. Each item has Pass, Fail, N/A and a note. Red means failed, amber means take care, green means passed.
+  - **Tools:** the two tests, plus a light table, an EV reference and a loupe.
+- **Shutter test.**
+  - *Microphone:* step-by-step, one firing per run, timing 1s to 1/30 (1/60 is a rough check).
+  - *Slow-mo video:* counts the frames of light from a Slo-Mo clip of the open film gate, and compares three zones of the gate to spot capping.
+  - The verdict fills itself in from the results, and you can change it.
+- **Light meter test.** Upload a photo taken in the phone's Camera app. Field Book reads its exposure data and works out the scene's brightness (EV), then suggests linked ISO, aperture and shutter settings to compare against the camera's meter. Readings can be saved to the inspection.
+- **Quick tools.** The shutter test and other tools for any camera, without starting an inspection.
+- **Your own cameras.** Copy a prompt into any AI chat (ChatGPT, Gemini, Claude) and paste its reply back. Field Book checks it and adds the camera with its known faults and an icon. Any camera's faults and icon can be edited, built-ins can be reset, and cameras you added can be deleted.
+- **Backup and restore.** Everything goes into one JSON file. The app reminds you when there are changes you haven't backed up.
+
+## Privacy
+
+- No account and no server-side storage. Inspections, test results and custom cameras live in IndexedDB on the device.
+- Audio and video are analysed in memory and never stored or uploaded.
+- Vercel Web Analytics and Speed Insights count anonymous page views and performance. Routes are sent without camera or inspection ids (for example `/s/[id]/checklist`), and no inspection content leaves the phone.
+- Browsers can clear website data. Safari may do this after about a week without a visit (installed Home Screen apps are exempt), and deleting the app always does. Back up from the ••• menu.
+
+## Report an issue
+
+Open an issue at https://github.com/simbonk/camera-field-book/issues. Say which phone and browser you use and what you tapped. A screenshot helps. The ••• menu and the Help page link there too.
+
+## Development
+
+Vanilla HTML, CSS and JavaScript (ES modules). There is no build step and no dependencies.
 
 ```sh
-npx http-server -p 8080 .
+npx http-server -p 8080 -c-1 .
 # open http://localhost:8080
 ```
 
-To use it on a phone, host the folder on any HTTPS static host (GitHub Pages works), open it in Safari or Chrome, and use **Add to Home Screen**. After the first load it works with no signal.
-
-## Deploy on Vercel
-
-Import the repo in Vercel and keep the defaults: Framework Preset **Other**, no build command, output directory = project root. `vercel.json` sets the headers the PWA needs (no-cache on `sw.js` and `index.html`, manifest content type, and a Permissions-Policy that allows mic, camera and motion sensors). Vercel serves HTTPS, which the service worker and sensors require.
-
-Updates: the page is fetched network-first (with a 2.5 s fallback to the cached copy), and other files are served from cache and refreshed in the background, so a new deploy shows up within a launch or two. Bump `VERSION` in `sw.js` when you want to drop old caches outright.
-
-## What's in it
-
-| Area | Status |
-| --- | --- |
-| Garage: session cards with camera icon, finish, serial, date/location, price, shutter badge, status; Owned / Passed / All filter | Done |
-| New inspection: 12 built-in models, finish, finder/variant, asking price, serial, location | Done |
-| Field checklist: model quirks sorted by frequency (common expanded, moderate amber, rare collapsed) + universal checklist; pass / fail / note | Done |
-| Shutter Lab A: microphone only, step-by-step (quiet, set speed, cock, ready), one firing per run with auto-stop and a Stop button, draggable cursors, ms / speed / stop error | Done |
-| Shutter Lab B: slow-mo clip analyser (3 gate zones, open frames, speed, capping flag, filmstrip) | Done (seek-based decode) |
-| Field tools: light table, EV reference + meter comparison, loupe with max zoom, contrast, invert, torch, freeze | Done |
-| Light meter: scene EV from a sample photo's EXIF (iPhone and Android) or live via manual exposure (Chrome on Android), suggested shutter/aperture for your film ISO, per-phone calibration offset | Done |
-| BYO-LLM importer: prompt copy, JSON paste, validation, SVG sanitising, live preview, override built-ins + reset | Done |
-| Camera editor: edit basics, add / edit / reorder / delete quirks, replace each finish’s icon (sanitised, live preview), reset to default | Done |
-| Wrap-up: outcome, price paid, notes | Done |
-| Backup / restore of all local data to a JSON file | Done (extra) |
-
-## Layout
+The microphone, camera and service worker need HTTPS or `localhost`. The Vercel analytics scripts return 404 locally; that's expected.
 
 ```
 index.html, manifest.webmanifest, sw.js   App shell, install manifest, offline cache
-css/app.css                               Design system
-js/app.js                                 Router, Garage, Setup, Workspace, Wrap-up
-js/cameras.js                             12-model database and quirks
-js/silhouettes.js                         Hand-drawn front-view icons for the 12 bodies
-js/icons.js                               SVG sanitiser for imported icons
-js/exif.js                                EXIF exposure reader for the light meter
-js/analysis.js                            Shutter signal analysis (pure functions)
+css/app.css                               Styles
+js/app.js                                 Router and screens: Garage, menu, Help, picker, setup, Overview, test screens
+js/store.js, js/db.js                     IndexedDB data, backup bookkeeping
+js/cameras.js, js/checklist.js            Built-in cameras, their faults, and the general checklist
+js/camera-icons.js, js/silhouettes.js     Camera icons
+js/tests.js                               Shutter and meter summaries and verdicts
+js/analysis.js                            Shutter timing maths
 js/sensors.js, js/capture-worklet.js      Microphone capture
-js/store.js, js/db.js                     IndexedDB persistence
-js/views/*.js                             Checklist, Shutter Lab, Slow-mo, Tools, Importer, Editor
+js/exif.js                                Exposure data reader for the light meter
+js/icons.js                               SVG sanitiser for imported icons
+js/views/                                 Checklist, shutter, slow-mo, tools, meter, importer, editor
 ```
 
-## Privacy and storage
+Routes are hash based, for example `#/s/<id>/checklist`, `#/s/<id>/test/shutter`, `#/quick/tools?open=ev` and `#/help?s=meter`.
 
-Sessions, checklists, test results and custom profiles are stored in IndexedDB on the device. Raw audio and video clips stay in memory only. Audio is reduced to an envelope right after analysis, and video object URLs are revoked when the analysis finishes.
+## Deploy
+
+Vercel deploys every push to `main` (Framework Preset **Other**, no build command, output = repo root). `vercel.json` sets no-cache on `sw.js` and `index.html` and allows the microphone and camera.
+
+- **Updates:** the page loads network-first with a 2.5 s fallback to the cache, and other files are refreshed in the background, so a deploy shows up within a launch or two. Bump `VERSION` in `sw.js` with every release so old caches are dropped.
+- **Analytics:** Web Analytics and Speed Insights are switched on in the Vercel project and loaded from `/_vercel/insights/script.js` and `/_vercel/speed-insights/script.js` in `index.html`. The service worker never caches `/_vercel/`.
 
 ## Known limits
 
-- The live test times the gap between the two shutter clicks. That is reliable from 1s to about 1/30s. 1/60s is a rough check, not a verdict.
-- The shutter test is microphone only. It needs a quiet room; a loud noise in the first second after arming is ignored, and the run stops after one firing so winding on is never counted.
-- Slow-mo decoding seeks frame by frame through a `<video>` element instead of WebCodecs, so it works on iOS Safari. Clips are capped at 2,400 frames (10 s at 240 fps); trim them first.
-- Some phones save high-fps clips as slowed-down 30 fps files. Choose "Slowed-down file" for those.
-- The light meter is a reflected, centre-weighted estimate (about ±1 stop until calibrated). Live mode needs manual exposure control, which only Chrome on Android exposes; iPhone Safari uses the photo mode.
-- Not yet tested on physical iOS and Android devices.
-
-## Design
-
-Matte black surfaces, restrained sans-serif type, fine engraved-style white markings and a dial-scale tick strip, with a single thin red accent line. Tap targets are 48–64 px, primary actions sit at the bottom in thumb reach, and body text is high-contrast white on black for daylight use.
+- Sound timing is reliable from 1s to about 1/30. Use slow-mo for faster speeds.
+- Slow-mo decoding seeks frame by frame, so long clips are slow. Trim to the firing.
+- The light meter is a reflected, average estimate from the photo's exposure data. Within about 1 stop is normal for an old meter.
+- iOS does not let a web page hide the "Take Photo" option in the upload menu. Photos taken that way have no exposure data, so Field Book asks for Photo Library instead.

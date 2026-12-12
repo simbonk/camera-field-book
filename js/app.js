@@ -100,6 +100,7 @@ function garage() {
   const all = store.getSessions();
   const f = ui.garageFilter;
   const list = all.filter((s) => inFilter(s, f));
+  const due = store.backupDue();
 
   const card = (s) => {
     const p = store.profileFor(s);
@@ -133,6 +134,10 @@ function garage() {
     <div class="scale"></div>
   </header>
   <main class="view">
+    ${due ? `<div class="panel backup-nudge">
+      <div class="small"><b>Back up your inspections.</b> ${due.last ? `${due.pending} inspection${due.pending === 1 ? '' : 's'} changed since your last backup on ${fmtDate(due.last)}.` : `You have ${due.pending} inspection${due.pending === 1 ? '' : 's'} and no backup yet.`} If the phone clears website data, a backup file is the only copy.</div>
+      <div class="row"><button class="btn small primary" data-act="backup">${icon('download')} Back up</button><button class="btn small" data-act="snooze">Not now</button></div>
+    </div>` : ''}
     <div class="cards">
       ${list.length ? list.map(card).join('') : `
         <div class="empty">
@@ -145,6 +150,19 @@ function garage() {
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
   $('[data-act="menu"]', app).addEventListener('click', openMenu);
+  $('[data-act="backup"]', app)?.addEventListener('click', () => backUp().then(garage));
+  $('[data-act="snooze"]', app)?.addEventListener('click', () => { store.snoozeBackup(3); garage(); });
+}
+
+// Save every inspection and custom camera to one JSON file.
+async function backUp() {
+  const data = await store.exportAll();
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: `field-book-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a); a.click(); a.parentNode.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  store.markBackedUp();
+  toast('Backup saved');
 }
 
 // Bottom sheet with the filter, quick tools, help and data.
@@ -172,7 +190,7 @@ function openMenu() {
         <button class="btn small" data-act="export">${icon('download')} Back up</button>
         <label class="btn small">Restore<input type="file" accept="application/json" data-act="restore" hidden></label>
       </div>
-      <p class="muted small" style="margin:8px 0 0">Everything stays on this device. Back up before deleting the app or clearing Safari data.</p>
+      <p class="muted small" style="margin:8px 0 0">Everything stays on this device. ${store.lastBackup() ? `Last backup ${fmtDate(store.lastBackup())}.` : 'No backup yet.'} Back up before deleting the app or clearing Safari data.</p>
       <div class="share-box">
         <span class="label">Share Field Book</span>
         <img src="icons/share-qr.svg" alt="QR code for camera-field-book.vercel.app" class="qr">
@@ -193,13 +211,7 @@ function openMenu() {
   $('[data-act="close"]', back).addEventListener('click', close);
   $('[data-act="share"]', back)?.addEventListener('click', () => navigator.share({ title: 'Field Book', url: 'https://camera-field-book.vercel.app' }).catch(() => {}));
   $$('a', back).forEach((x) => x.addEventListener('click', close));
-  $('[data-act="export"]', back).addEventListener('click', async () => {
-    const data = await store.exportAll();
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `field-book-${new Date().toISOString().slice(0, 10)}.json` });
-    document.body.append(a); a.click(); a.parentNode.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  $('[data-act="export"]', back).addEventListener('click', () => backUp().then(close));
   $('[data-act="restore"]', back).addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -252,13 +264,59 @@ function help(query) {
         <li>Make sure <b>Open as Web App</b> is on, then tap <b>Add</b>.</li>
       </ol>
       <p class="muted small">On iOS 18 and earlier the Share button sits in the toolbar instead of behind •••.</p>`;
+  const sec = (id, title, body, open = false) => `
+    <details class="panel help-sec" id="${id}" ${open ? 'open' : ''}>
+      <summary><span class="label">${title}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <div class="stack small">${body}</div>
+    </details>`;
+  const s0 = query.get('s');
   app.innerHTML = `
   ${topbar({ back: '/', kicker: 'Help', title: 'Using Field Book' })}
   <main class="view stack">
-    <section class="panel stack" id="install">
-      <span class="label">Add to Home Screen</span>
-      ${isStandalone() ? '<p class="small" style="margin:0">You are already using the Home Screen app.</p>' : ''}
-      <p class="muted small" style="margin:0">It opens full screen, works offline, and keeps your inspections in one place.</p>
+    <p class="muted small" style="margin:0">Field Book helps you check a used film camera in the shop or at the market: work through its known faults, time the shutter, test the meter, and keep notes on what you bought or passed on.</p>
+
+    ${sec('start', 'Inspect a camera', `
+      <ol class="steps">
+        <li>Tap <b>New inspection</b>, then pick the camera. Type in the filter box (for example "nikon" or "f3") to narrow the list.</li>
+        <li>Choose the finish and finder, add the serial number and asking price if you have them, then tap <b>Start inspection</b>.</li>
+        <li>Work down the <b>Checklist</b>. Mark each item <b>Pass</b>, <b>Fail</b> or <b>N/A</b> (when it doesn't apply to this camera). Use the pencil to add a note.</li>
+        <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, and keep the price, serial, where you found it and your notes.</li>
+      </ol>
+      <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
+    `, s0 === 'start' || (!s0 && !store.getSessions().length))}
+
+    ${sec('shutter', 'Shutter test', `
+      <p style="margin:0">Open it from Checklist item 1, the Overview or the Tools tab. There are two ways to time the shutter:</p>
+      <p style="margin:0"><b>Microphone.</b> Choose a speed, set the camera to it and wind on. Tap <b>Ready</b>, stay quiet for a moment, and fire once when it says <b>Fire the shutter now</b>. It records that one firing, then stops. Use <b>Stop</b> to cancel. 1s to 1/30 are the most reliable; 1/60 is a rough check only.</p>
+      <p style="margin:0"><b>Slow-mo video</b> (for faster speeds and curtain checks). Remove the lens, open the back, point the camera at a bright, even light, and film one firing in your phone's Slo-Mo mode. Choose the clip and the app counts the frames of light. It also compares the left, centre and right of the gate to spot capping.</p>
+      <p style="margin:0">Within ⅓ stop is good and within ⅔ stop is usable. Anything further out, or capping, suggests a fail. The verdict fills itself in from your results, and you can change it to Pass, Fail or N/A yourself.</p>
+    `, s0 === 'shutter')}
+
+    ${sec('meter', 'Light meter test', `
+      <ol class="steps">
+        <li>Take a photo of the scene in your phone's <b>Camera app</b>.</li>
+        <li>In Field Book tap <b>Upload</b> and choose <b>Photo Library</b>. Avoid <b>Take Photo</b>: it removes the exposure data the app needs.</li>
+        <li>Set your film ISO and an aperture on the sliders. The shutter speed follows, and the dials stay linked if you move any of them.</li>
+        <li>Set the camera to the same ISO and aperture, point it at the same scene, and pick the speed its meter asks for.</li>
+      </ol>
+      <p style="margin:0">Within ½ stop is good and within 1 stop is fine for an old meter. Inside an inspection, tap <b>Save this reading</b> to keep it and fill in the verdict.</p>
+    `, s0 === 'meter')}
+
+    ${sec('tools', 'Other tools', `
+      <p style="margin:0"><b>Light table.</b> A full-screen white panel. Look through the lens or the open shutter against it to spot haze, fungus and scratches. Close it with × or a double-tap.</p>
+      <p style="margin:0"><b>EV reference.</b> Typical light levels for common scenes, with the matching settings. Use it to sanity-check a meter when you have no photo to upload.</p>
+      <p style="margin:0"><b>Inspection loupe.</b> Uses the phone's rear camera at full zoom, with contrast and invert, to look at screws, light seals and serial numbers.</p>
+      <p style="margin:0"><b>Quick tools</b> in the ••• menu work for any camera without starting an inspection. Their results are not saved.</p>
+    `, s0 === 'tools')}
+
+    ${sec('cameras', 'Add or edit a camera', `
+      <p style="margin:0">If your camera isn't listed, tap <b>Add / custom camera</b> at the end of the list. Copy the prompt into ChatGPT, Gemini or Claude, paste its reply back, and check the preview before saving. The AI researches the camera's common faults and draws an icon of it. If the drawing looks wrong, ask the AI to redo just the drawing.</p>
+      <p style="margin:0">To change a camera's faults or icon, pick it and tap <b>Edit</b>. Built-in cameras can be reset to their defaults. A camera you added can be deleted from the bottom of its Edit page. Inspections you already did of it keep their checklist.</p>
+    `, s0 === 'cameras')}
+
+    ${sec('install', 'Add to Home Screen', `
+      ${isStandalone() ? '<p style="margin:0"><b>You are already using the Home Screen app.</b></p>' : ''}
+      <p style="margin:0">It opens full screen, works offline at the market, and Safari is less likely to clear its data.</p>
       <div class="label ink">iPhone and iPad${ios ? ' · this device' : ''}</div>
       ${iosSteps}
       <div class="label ink">Android · Chrome${!ios ? ' · likely this device' : ''}</div>
@@ -266,27 +324,20 @@ function help(query) {
         <li>Tap the <b>⋮</b> menu at the top right.</li>
         <li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li>
       </ol>
-      <p class="muted small" style="margin:0">The Home Screen app keeps its own data, separate from Safari. Deleting the app deletes its inspections, so back up from the menu first.</p>
-    </section>
-    <section class="panel stack">
-      <span class="label">Shutter test</span>
-      <p class="small" style="margin:0">Microphone only. In a quiet spot, set the speed, wind on, tap Ready, wait for "Fire now", then fire once. It records that one firing and stops. Slow speeds (1s to 1/30) are the most reliable; 1/60 is a reference only.</p>
-    </section>
-    <section class="panel stack">
-      <span class="label">Light meter</span>
-      <p class="small" style="margin:0">Take a photo of the scene in the Camera app, then upload it. Set your film ISO and aperture on the sliders, set the camera the same, and compare the shutter speed its meter asks for. Within a stop is fine for an old meter.</p>
-    </section>
-    <section class="panel stack">
-      <span class="label">Your data</span>
-      <p class="small" style="margin:0">Everything stays on this phone. Use Back up in the menu to save a file, and Restore to load it on a new phone or after reinstalling.</p>
-    </section>
-    <section class="panel stack" id="issues">
-      <span class="label">Report an issue</span>
-      <p class="small" style="margin:0">Found a bug or have an idea? Open an issue on GitHub. Say which phone you use and what you tapped.</p>
+      <p class="muted" style="margin:0">The Home Screen app keeps its own data, separate from Safari. If you started in Safari, back up there and restore in the Home Screen app.</p>
+    `, s0 === 'install')}
+
+    ${sec('data', 'Your data and backups', `
+      <p style="margin:0">Everything stays on this phone: there is no account and nothing is uploaded. Field Book counts anonymous visits to see which screens are used, without camera details or ids.</p>
+      <p style="margin:0">The phone can clear website data. Safari may do it after about a week without a visit (the Home Screen app is exempt), and deleting the Home Screen app always does. Tap <b>Back up</b> in the ••• menu to save a file. Use <b>Restore</b> to load it on a new phone or after reinstalling. Field Book reminds you when there are changes you haven't backed up.</p>
+    `, s0 === 'data')}
+
+    ${sec('issues', 'Report an issue', `
+      <p style="margin:0">Found a bug or have an idea? Open an issue on GitHub. Say which phone you use and what you tapped.</p>
       <a class="btn block" href="https://github.com/simbonk/camera-field-book/issues" target="_blank" rel="noopener">Report an issue on GitHub</a>
-    </section>
+    `, s0 === 'issues')}
   </main>`;
-  if (query.get('s') === 'install') $('#install', app).scrollIntoView();
+  if (s0) $(`#${CSS.escape(s0)}`, app)?.scrollIntoView();
 }
 
 // ---------- New inspection, step 1: pick a camera ----------
