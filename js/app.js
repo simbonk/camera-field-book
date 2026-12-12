@@ -29,12 +29,23 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 export function go(path) { location.hash = path; }
 
 // Collapse the header to one compact line once the content scrolls.
+// Read once per frame, and use a gap between the two thresholds so the header never
+// flips back and forth while the page settles (that was the jitter on iPhone).
+let scrollFrame = 0;
 document.addEventListener('scroll', (e) => {
   const m = e.target;
-  if (!(m instanceof HTMLElement) || !m.matches('main.view')) return;
-  const bar = m.parentNode && m.parentNode.querySelector('.topbar');
-  if (bar) bar.classList.toggle('compact', m.scrollTop > 24);
-}, true);
+  if (!(m instanceof HTMLElement) || !m.matches('main.view') || scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    const bar = m.parentNode && m.parentNode.querySelector('.topbar');
+    if (!bar) return;
+    const y = m.scrollTop;
+    const compact = bar.classList.contains('compact');
+    // Only collapse when there is enough content that it stays collapsed.
+    if (!compact && y > 64 && m.scrollHeight - m.clientHeight > 160) bar.classList.add('compact');
+    else if (compact && y < 4) bar.classList.remove('compact');
+  });
+}, { capture: true, passive: true });
 
 async function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }

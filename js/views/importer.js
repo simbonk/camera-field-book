@@ -32,7 +32,7 @@ Schema:
   "shutterType": "mechanical", "electronic", or "hybrid",
   "maxShutterSpeed": "1/1000",
   "availableFinishes": subset of ["silver-black", "black"],
-  "batterySpec": "e.g. 1x PX625 (meter only)",
+  "batterySpec": "short, under 50 characters, e.g. 2x SR44 / LR44 (meter only)",
   "variants": ["optional finder or model variants"],
   "drawingNotes": "One or two sentences on the real front view you are drawing",
   "svg": {
@@ -79,6 +79,8 @@ const ENUMS = {
   severity: ['high', 'medium', 'low'],
 };
 
+// Shorten at a word boundary with an ellipsis instead of cutting mid-word.
+const clip = (s, n) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/[\s,;:(]+\S*$/, '')}…`);
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 
 // Undo what chat apps do to a reply: code fences, prose around the JSON, smart quotes,
@@ -138,7 +140,7 @@ export function validateProfile(text, { forceId } = {}) {
     p[k] = v;
   }
   p.maxShutterSpeed = String(data.maxShutterSpeed || '').slice(0, 12);
-  p.batterySpec = String(data.batterySpec || '').slice(0, 80);
+  p.batterySpec = clip(String(data.batterySpec || '').trim(), 140);
   p.variants = Array.isArray(data.variants) ? data.variants.map((v) => String(v).slice(0, 40)).slice(0, 12) : [];
   if (data.shutterNote) p.shutterNote = String(data.shutterNote).slice(0, 80);
 

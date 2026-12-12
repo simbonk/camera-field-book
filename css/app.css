@@ -553,7 +553,7 @@ main.view { overflow-x: hidden; }
 
 /* ---------- Polish pass ---------- */
 /* Header collapses to one line while scrolling */
-.topbar .label, .topbar .topbar-meta, .topbar .scale, .topbar h1 { transition: all .18s ease; }
+/* No transitions on the header: animating its size reflowed the page on every frame while scrolling. */
 .topbar.compact { padding-bottom: 0; }
 .topbar.compact .title > .label, .topbar.compact .topbar-meta { display: none; }
 .topbar.compact .topbar-row { min-height: 44px; }
@@ -638,3 +638,12 @@ details.help-sec[open] > summary { margin-bottom: 10px; }
 /* Backup reminder */
 .backup-nudge { display: grid; gap: 10px; margin-bottom: 12px; border-color: rgba(240,168,28,.45); }
 .backup-nudge .row { gap: 8px; }
+
+/* Smooth native scrolling */
+main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; overflow-anchor: none; }
+.topbar, .tabbar, .dock { transform: translateZ(0); will-change: transform; }
+/* Setup hero: smaller so the form fits */
+.hero-icon { max-width: 210px; }
+.hero { padding: 0; }
+/* Long battery specs: wrap to two lines at most */
+.topbar-meta .batt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
