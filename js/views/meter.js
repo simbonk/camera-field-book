@@ -42,7 +42,7 @@ export function mountMeter(host, scenes, onReading) {
         <div class="muted small" id="m-src">Point at the subject and take a reading</div>
       </div>
       <label class="btn primary block">${icon('download')} Upload a photo<input type="file" accept="image/*" hidden data-act="photo"></label>
-      <p class="muted small" style="margin:0">Take the shot in your phone's Camera app first, then tap Upload and choose <b>Photo Library</b>. Skip <b>Take Photo</b>: iPhone strips the exposure data from those, so they can't be metered.</p>
+      <div class="tip-callout"><b>Tip</b> Shoot in the Camera app first, then tap Upload › <b>Photo Library</b>. Avoid <b>Take Photo</b>: it strips the exposure data.</div>
       <div id="m-msg"></div>
       <label class="field"><span class="label">No photo? Pick the light</span>
         <select class="input" data-act="scene">

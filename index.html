@@ -21,5 +21,25 @@
   <div id="app"><main class="view"><p class="label" style="text-align:center;padding-top:40vh">Field Book</p></main></div>
   <noscript><p style="padding:20px">Field Book needs JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>
+  <script>
+    // Vercel Web Analytics + Speed Insights. Cookie-free and anonymous. Routes are sent
+    // without camera ids, e.g. /s/[id]/checklist, so nothing about an inspection leaves the phone.
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
+    (function () {
+      var route = function () {
+        var h = (location.hash || '#/').slice(1).split('?')[0] || '/';
+        return h.replace(/\/(s|new|edit)\/[^/]+/, '/$1/[id]');
+      };
+      var clean = function (ev) { var u = new URL(ev.url); u.hash = ''; u.search = ''; u.pathname = route(); ev.url = u.href; return ev; };
+      window.va('beforeSend', clean);
+      window.si('beforeSend', clean);
+      var view = function () { var r = route(); window.va('pageview', { route: r, path: r }); };
+      view();
+      addEventListener('hashchange', view);
+    })();
+  </script>
+  <script defer src="/_vercel/insights/script.js" data-disable-auto-track="1"></script>
+  <script defer src="/_vercel/speed-insights/script.js"></script>
 </body>
 </html>

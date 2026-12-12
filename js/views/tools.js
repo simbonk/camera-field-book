@@ -1,4 +1,5 @@
 import { esc, $, $$, icon, toast } from '../ui.js';
+import { verdictOf } from '../tests.js';
 import { formatSpeed } from '../analysis.js';
 import { mountMeter } from './meter.js';
 
@@ -23,32 +24,34 @@ export function renderTools(root, ctx = {}) {
   let stopMeter = null;
   let measured = null;
 
+  const inSession = ctx.session && !ctx.quick && !ctx.testMode;
+  const toolsBase = ctx.quick ? '#/quick/tools' : ctx.session ? `#/s/${ctx.session.sessionId}/tools` : '#/quick/tools';
+  const pill = (kind) => {
+    const v = verdictOf(ctx.session, kind);
+    return v ? `<span class="vd ${v === 'pass' ? 'ok' : 'bad'}">${v === 'pass' ? 'Pass' : 'Fail'}</span>` : '<span class="vd">Not run</span>';
+  };
   const leaveSub = () => { if (stopMeter) { stopMeter(); stopMeter = null; } };
 
   const home = () => {
     leaveSub();
     root.innerHTML = `
-      ${ctx.session && !ctx.quick && !ctx.testMode ? `<a class="tool-tile" href="#/s/${ctx.session.sessionId}/test/shutter?back=tools">${icon('shutter')}<div><h3>Shutter test</h3><div class="muted small">Time the shutter by sound or slow-mo</div></div></a>` : ''}
-      ${ctx.session && !ctx.quick && !ctx.testMode ? `<a class="tool-tile" href="#/s/${ctx.session.sessionId}/test/meter?back=tools">${icon('meter')}<div><h3>Light meter test</h3><div class="muted small">Meter from a photo and compare the camera</div></div></a>` : `<button class="tool-tile" data-tool="meter">${icon('meter')}<div><h3>Light meter</h3><div class="muted small">Meter the scene with your phone and get the settings to compare</div></div></button>`}
+      ${inSession ? `<a class="tool-tile" href="#/s/${ctx.session.sessionId}/test/shutter?back=tools">${icon('shutter')}<div class="grow"><h3>Shutter test</h3><div class="muted small">Time the shutter by sound or slow-mo</div></div>${pill('shutter')}</a>` : ''}
+      ${inSession ? `<a class="tool-tile" href="#/s/${ctx.session.sessionId}/test/meter?back=tools">${icon('meter')}<div class="grow"><h3>Light meter test</h3><div class="muted small">Meter from a photo and compare the camera</div></div>${pill('meter')}</a>` : `<a class="tool-tile" href="${toolsBase}?open=meter">${icon('meter')}<div><h3>Light meter test</h3><div class="muted small">Meter from a photo and compare the camera</div></div></a>`}
       <button class="tool-tile" data-tool="light">${icon('sun')}<div><h3>Light table</h3><div class="muted small">Full-screen white for haze, fungus and capping checks</div></div></button>
-      <button class="tool-tile" data-tool="ev">${icon('ev')}<div><h3>EV reference</h3><div class="muted small">Sanity-check the camera's meter against known scenes</div></div></button>
+      <a class="tool-tile" href="${toolsBase}?open=ev">${icon('ev')}<div><h3>EV reference</h3><div class="muted small">Sanity-check the camera's meter against known scenes</div></div></a>
       <button class="tool-tile" data-tool="loupe">${icon('loupe')}<div><h3>Inspection loupe</h3><div class="muted small">Rear camera at max zoom with contrast and invert</div></div></button>`;
     $$('[data-tool]', root).forEach((b) => b.addEventListener('click', () => {
       const t = b.dataset.tool;
       if (t === 'light') closeOverlay = lightTable();
       if (t === 'loupe') closeOverlay = loupe();
-      if (t === 'ev') evView('ref');
-      if (t === 'meter') evView('meter');
     }));
   };
 
   // Shared shell: header block (scene presets or the light meter) + exposure calculator.
   const evView = (mode) => {
     root.innerHTML = `
-      ${ctx.testMode ? '' : '<button class="linkbtn" data-act="back">← All tools</button>'}
       <div id="ev-head"></div>
       <div id="ev-calc"></div>`;
-    $('[data-act="back"]', root)?.addEventListener('click', home);
     const head = $('#ev-head', root);
     const calcHost = $('#ev-calc', root);
     if (mode === 'meter') {

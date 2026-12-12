@@ -550,3 +550,55 @@ main.view { overflow-x: hidden; }
 .qr { width: 200px; height: 200px; image-rendering: pixelated; border-radius: 6px; }
 .share-box { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin-top: 10px; }
 .share-box .qr { width: 168px; height: 168px; }
+
+/* ---------- Polish pass ---------- */
+/* Header collapses to one line while scrolling */
+.topbar .label, .topbar .topbar-meta, .topbar .scale, .topbar h1 { transition: all .18s ease; }
+.topbar.compact { padding-bottom: 0; }
+.topbar.compact .title > .label, .topbar.compact .topbar-meta { display: none; }
+.topbar.compact .topbar-row { min-height: 44px; }
+.topbar.compact h1 { font-size: 18px; }
+.topbar.compact .scale { opacity: .35; }
+.topbar.compact .wordmark h1 { font-size: 16px; }
+.topbar.compact .filters { padding-bottom: 6px; }
+
+/* Menu sheet */
+.sheet { position: relative; }
+.sheet-x { position: absolute; top: 4px; right: 6px; width: 44px; height: 44px; }
+.sheet .grab { margin-bottom: 18px; }
+.share-box { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.share-box .label { display: block; text-align: center; }
+
+/* Tool tiles with a verdict pill */
+.tool-tile .grow { flex: 1; min-width: 0; }
+.tool-tile:has(.vd) { grid-template-columns: 56px 1fr auto; }
+.tool-tile .vd { align-self: center; grid-column: 3; grid-row: 1; }
+
+/* Home cards: one uniform shape */
+.card-title { display: flex; align-items: baseline; gap: 8px; }
+.card-title h3 { flex: 1; min-width: 0; }
+.card-title .prog { font-size: 12px; color: var(--ink-3); letter-spacing: .06em; }
+
+/* Checklist colour rules: red = failed, amber = caution, green = passed; everything else neutral */
+.check.freq-common, .check.freq-moderate, .check.test-item { border-left: 1px solid var(--line); }
+.check { border-left: 2px solid var(--line-2); }
+.check.st-pass { border-left-color: #5ec27a; }
+.check.st-fail { border-left-color: var(--red); border-color: rgba(217,43,43,.55); }
+.check.warn-item { border-left-color: var(--amber); border-color: rgba(240,168,28,.45); }
+.check.collapsed .mini .ok { color: #5ec27a; }
+.tag { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; padding: 3px 7px; border-radius: 10px; border: 1px solid var(--line-2); color: var(--ink-3); }
+.tag.fail { color: #ff8a95; border-color: rgba(217,43,43,.6); }
+.tag.caution { color: var(--amber); border-color: rgba(240,168,28,.6); }
+
+/* Delete as a quiet destructive button */
+.btn.danger-soft { background: rgba(217,43,43,.08); border: 1px solid rgba(217,43,43,.45); color: #ff8a95; text-decoration: none; }
+.btn.danger-soft svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+
+/* $ inside money inputs */
+.money-in { position: relative; display: block; }
+.money-in::before { content: "$"; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; font-size: 17px; }
+.money-in .input { padding-left: 30px; }
+
+/* Tip callout */
+.tip-callout { font-size: 14px; color: var(--ink-2); padding: 10px 12px; border-radius: var(--radius); background: var(--panel-2); border: 1px solid var(--line-2); }
+.tip-callout b:first-child { color: var(--ink); margin-right: 6px; text-transform: uppercase; font-size: 11px; letter-spacing: .14em; }

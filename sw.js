@@ -1,5 +1,5 @@
 // Offline-first service worker: precache the whole app shell, serve cache-first.
-const VERSION = 'fb-v20';
+const VERSION = 'fb-v21';
 const SHELL = [
   './',
   './index.html',
@@ -49,6 +49,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (new URL(req.url).pathname.startsWith('/_vercel/')) return; // analytics: never cache
   if (req.mode === 'navigate') {
     // Network first for the page so deploys show up, but never wait more than 2.5 s:
     // in a dead zone the cached shell wins.

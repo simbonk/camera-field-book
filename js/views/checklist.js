@@ -29,7 +29,7 @@ export function renderChecklist(root, ctx, onChange) {
     if (/slow-?mo|240 ?fps/i.test(t)) out.push(['Slow-mo', `${base}/test/shutter?back=checklist&mode=slowmo`]);
     if (/light table|white screen|bright plain wall|bright surface/i.test(t)) out.push(['Light Table', `${base}/tools?open=light`]);
     if (/loupe/i.test(t)) out.push(['Loupe', `${base}/tools?open=loupe`]);
-    if (/\bEV\b|meter vs|compare the camera's meter/i.test(t)) out.push(['Light meter', `${base}/test/meter?back=checklist`]);
+    if (/\bEV\b|meter vs|compare the camera's meter/i.test(t)) out.push(['Light meter test', `${base}/test/meter?back=checklist`]);
     return out.length ? `<div class="chips">${out.map(([l, h]) => `<a class="chip" href="${h}">${esc(l)} →</a>`).join('')}</div>` : '';
   };
 
@@ -37,11 +37,11 @@ export function renderChecklist(root, ctx, onChange) {
     const st = s.checklist[id] || {};
     const collapsed = st.status === 'pass' && !expanded.has(id);
     return `
-    <div class="check ${freq ? `freq-${freq}` : ''} ${warn ? 'warn-item' : ''} ${test ? 'test-item' : ''} ${collapsed ? 'collapsed' : ''}" data-id="${esc(id)}">
+    <div class="check ${warn ? 'warn-item' : ''} ${st.status ? `st-${st.status}` : ''} ${collapsed ? 'collapsed' : ''}" data-id="${esc(id)}">
       <button class="mini" data-act="expand"><span class="ok">✓</span><span class="ttl">${esc(title)}</span>${st.note ? icon('note') : ''}</button>
       <div class="head">
         <h3>${esc(title)}</h3>
-        ${freq ? `<span class="freq ${freq}">${FREQ_LABEL[freq] || ''}${sev === 'high' ? ' · High' : ''}</span>` : ''}
+        ${st.status === 'fail' ? '<span class="tag fail">Failed</span>' : warn ? '<span class="tag caution">Caution</span>' : test ? '<span class="tag">Test</span>' : freq ? `<span class="tag">${FREQ_LABEL[freq] || ''}${sev === 'high' ? ' · High risk' : ''}</span>` : ''}
       </div>
       ${detail ? `<div class="detail">${esc(detail)}</div>` : ''}
       ${how ? `<div class="how">${freq ? '<b>Test:</b> ' : ''}${esc(how)}</div>` : ''}
@@ -62,8 +62,8 @@ export function renderChecklist(root, ctx, onChange) {
     root.innerHTML = `
     <span class="label ink">Tests</span>
     <div style="margin-top:10px">
-      ${item({ id: TEST_IDS.shutter, title: '1 · Shutter speeds', how: 'Time 1s to 1/30s by sound in a quiet room, or film it in slow-mo.', test: true, sum: shutterSummary(s)?.text, run: `${base}/test/shutter?back=checklist` })}
-      ${item({ id: TEST_IDS.meter, title: '2 · Light meter', how: "Upload a photo of the scene and compare the shutter speed the camera's meter asks for.", test: true, sum: meterSummary(s)?.text, run: `${base}/test/meter?back=checklist` })}
+      ${item({ id: TEST_IDS.shutter, title: '1 · Shutter test', how: 'Time 1s to 1/30s by sound in a quiet room, or film it in slow-mo.', test: true, sum: shutterSummary(s)?.text, run: `${base}/test/shutter?back=checklist` })}
+      ${item({ id: TEST_IDS.meter, title: '2 · Light meter test', how: "Upload a photo of the scene and compare the shutter speed the camera's meter asks for.", test: true, sum: meterSummary(s)?.text, run: `${base}/test/meter?back=checklist` })}
     </div>
     <div class="section"></div>
     ${quirks.length ? `
@@ -101,6 +101,10 @@ export function renderChecklist(root, ctx, onChange) {
       cur.status = cur.status === kind ? undefined : kind;
       delete cur.auto;
       if (!cur.status && !cur.note) delete s.checklist[id]; else s.checklist[id] = cur;
+      el.classList.remove('st-pass', 'st-fail');
+      if (cur.status) el.classList.add(`st-${cur.status}`);
+      const tag = $('.head .tag', el);
+      if (tag && cur.status === 'fail') { tag.className = 'tag fail'; tag.textContent = 'Failed'; }
       $$('[data-set="pass"],[data-set="fail"]', el).forEach((x) => {
         const on = cur.status === x.dataset.set;
         x.setAttribute('aria-pressed', on);

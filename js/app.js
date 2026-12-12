@@ -28,6 +28,14 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 
 export function go(path) { location.hash = path; }
 
+// Collapse the header to one compact line once the content scrolls.
+document.addEventListener('scroll', (e) => {
+  const m = e.target;
+  if (!(m instanceof HTMLElement) || !m.matches('main.view')) return;
+  const bar = m.parentNode && m.parentNode.querySelector('.topbar');
+  if (bar) bar.classList.toggle('compact', m.scrollTop > 24);
+}, true);
+
 async function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   const { parts, query } = parse();
@@ -101,14 +109,12 @@ function garage() {
     <a class="card" href="#/s/${s.sessionId}/overview">
       <div class="icon">${iconFor(p, s.finish)}</div>
       <div class="meta">
-        <h3>${esc(p ? p.name : s.cameraModelId)}</h3>
+        <div class="card-title"><h3>${esc(p ? p.name : s.cameraModelId)}</h3>${prog ? `<span class="prog num">${prog.done}/${prog.total}</span>` : ''}</div>
         <div class="sub">${sub}${price ? ` · <span class="num">${price}</span>` : ''}</div>
-        ${battLine(p)}
         <div class="badges">
           <span class="badge ${stc}">${st}</span>
           ${verdictBadge(s, 'shutter', shutterSummary(s))}
           ${verdictBadge(s, 'meter', meterSummary(s))}
-          ${prog ? `<span class="badge">${prog.done}/${prog.total}</span>` : ''}
         </div>
       </div>
     </a>`;
@@ -130,7 +136,7 @@ function garage() {
       ${list.length ? list.map(card).join('') : `
         <div class="empty">
           ${iconFor(store.getProfile('nikon-f3'), 'black')}
-          <p>${all.length ? 'Nothing in this view.' : 'No inspections yet. Start one when you are standing in front of a camera.'}</p>
+          <p>${!all.length ? 'No cameras yet. Start an inspection when you are standing in front of one.' : { owned: 'No cameras you own yet.', considering: "No cameras you're considering right now.", skipped: 'No skipped cameras.' }[f] || 'Nothing here yet.'}</p>
         </div>`}
     </div>
   </main>
@@ -146,16 +152,18 @@ function openMenu() {
   back.className = 'sheet-back';
   back.innerHTML = `
     <div class="sheet" role="dialog" aria-label="Menu">
-      <div class="grab"></div>
+      <div class="grab" aria-hidden="true"></div>
+      <button class="iconbtn sheet-x" data-act="close" aria-label="Close menu">${icon('x')}</button>
       <span class="label" style="display:block">Quick tools · any camera</span>
       <div class="menu-list">
-        <a href="#/quick/shutter">${icon('shutter')}<span><b>Shutter checker</b><small>Time a shutter by sound</small></span></a>
-        <a href="#/quick/tools?open=meter">${icon('meter')}<span><b>Light meter</b><small>Meter from a photo and compare</small></span></a>
+        <a href="#/quick/shutter">${icon('shutter')}<span><b>Shutter test</b><small>Time a shutter by sound or slow-mo</small></span></a>
+        <a href="#/quick/tools?open=meter">${icon('meter')}<span><b>Light meter test</b><small>Meter from a photo and compare</small></span></a>
         <a href="#/quick/tools">${icon('tools')}<span><b>All tools</b><small>Light table, EV reference, loupe</small></span></a>
       </div>
       <span class="label" style="margin-top:18px;display:block">Help</span>
       <div class="menu-list">
         <a href="#/help">${icon('note')}<span><b>How to use Field Book</b><small>Tests, the meter and tips</small></span></a>
+        <a href="https://github.com/simbonk/camera-field-book/issues" target="_blank" rel="noopener">${icon('flag')}<span><b>Report an issue</b><small>Opens the GitHub page for Field Book</small></span></a>
         ${isStandalone() ? '' : `<a href="#/help?s=install">${icon('download')}<span><b>Add to Home Screen</b><small>Full screen and offline</small></span></a>`}
       </div>
       <span class="label" style="margin-top:18px;display:block">Data on this phone</span>
@@ -164,19 +172,23 @@ function openMenu() {
         <label class="btn small">Restore<input type="file" accept="application/json" data-act="restore" hidden></label>
       </div>
       <p class="muted small" style="margin:8px 0 0">Everything stays on this device. Back up before deleting the app or clearing Safari data.</p>
-      <span class="label" style="margin-top:18px;display:block">Share Field Book</span>
       <div class="share-box">
+        <span class="label">Share Field Book</span>
         <img src="icons/share-qr.svg" alt="QR code for camera-field-book.vercel.app" class="qr">
         <div class="small num">camera-field-book.vercel.app</div>
         <div class="muted small">Point another phone's camera at the code.</div>
         ${navigator.share ? '<button class="btn small" data-act="share">Share link</button>' : ''}
       </div>
-      <button class="btn block" data-act="close" style="margin-top:14px">Close</button>
     </div>`;
   document.body.append(back);
   requestAnimationFrame(() => back.classList.add('open'));
   const close = () => { back.classList.remove('open'); setTimeout(() => back.parentNode && back.parentNode.removeChild(back), 200); };
   back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  // Drag the sheet down to dismiss.
+  const sheet = $('.sheet', back); let y0 = null; let dy = 0;
+  sheet.addEventListener('touchstart', (e) => { if (sheet.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; sheet.style.transition = 'none'; } }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); sheet.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  sheet.addEventListener('touchend', () => { if (y0 == null) return; sheet.style.transition = ''; sheet.style.transform = ''; if (dy > 90) close(); y0 = null; });
   $('[data-act="close"]', back).addEventListener('click', close);
   $('[data-act="share"]', back)?.addEventListener('click', () => navigator.share({ title: 'Field Book', url: 'https://camera-field-book.vercel.app' }).catch(() => {}));
   $$('a', back).forEach((x) => x.addEventListener('click', close));
@@ -215,7 +227,7 @@ function quick(tab, query) {
     open: query.get('open'), mode: query.get('mode'),
   };
   if (tab === 'shutter') {
-    view.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">Quick test: results stay on screen until you leave Field Book and are not saved. Start an inspection to keep them.</div>');
+    view.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">Quick test: results aren\'t saved. Start an inspection to keep them.</div>');
     const host = document.createElement('div'); view.append(host);
     cleanup = renderShutter(host, ctx);
   } else cleanup = renderTools(view, ctx);
@@ -266,6 +278,11 @@ function help(query) {
     <section class="panel stack">
       <span class="label">Your data</span>
       <p class="small" style="margin:0">Everything stays on this phone. Use Back up in the menu to save a file, and Restore to load it on a new phone or after reinstalling.</p>
+    </section>
+    <section class="panel stack" id="issues">
+      <span class="label">Report an issue</span>
+      <p class="small" style="margin:0">Found a bug or have an idea? Open an issue on GitHub. Say which phone you use and what you tapped.</p>
+      <a class="btn block" href="https://github.com/simbonk/camera-field-book/issues" target="_blank" rel="noopener">Report an issue on GitHub</a>
     </section>
   </main>`;
   if (query.get('s') === 'install') $('#install', app).scrollIntoView();
@@ -323,7 +340,7 @@ function setup(modelId) {
       <input class="input" data-f="variant" value="${esc(st.variant)}" placeholder="Optional, e.g. late black paint"></label>`}
     <div class="grid2">
       <label class="field"><span class="label">Asking price</span>
-        <input class="input num" data-f="asking" inputmode="decimal" value="${esc(st.asking)}" placeholder="${esc(money(450))}"></label>
+        <span class="money-in"><input class="input num" data-f="asking" inputmode="decimal" value="${esc(st.asking)}" placeholder="450"></span></label>
       <label class="field"><span class="label">Serial no.</span>
         <input class="input num" data-f="serial" value="${esc(st.serial)}" autocapitalize="characters" placeholder="Optional"></label>
     </div>
@@ -425,9 +442,9 @@ function overview(view, s, p) {
       <div class="grid2">
         ${s.outcome === 'purchased' ? `
         <label class="field"><span class="label">Price paid</span>
-          <input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></label>` : ''}
+          <span class="money-in"><input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(s.pricePaid ?? '')}" placeholder="${esc(s.askingPrice ?? '')}"></span></label>` : ''}
         <label class="field"><span class="label">Asking price</span>
-          <input class="input num" data-d="askingPrice" inputmode="decimal" value="${esc(s.askingPrice ?? '')}" placeholder="${esc(money(450))}"></label>
+          <span class="money-in"><input class="input num" data-d="askingPrice" inputmode="decimal" value="${esc(s.askingPrice ?? '')}" placeholder="450"></span></label>
         <label class="field"><span class="label">Serial no.</span>
           <input class="input num" data-d="serialNumber" autocapitalize="characters" value="${esc(s.serialNumber || '')}" placeholder="Optional"></label>
         <label class="field"><span class="label">Where</span>
@@ -448,13 +465,13 @@ function overview(view, s, p) {
 
       <span class="label" style="margin-top:6px">Tests</span>
       <a class="test-row" href="${base}/test/shutter?back=overview">
-        ${icon('shutter')}<div class="grow"><b>Shutter</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>
+        ${icon('shutter')}<div class="grow"><b>Shutter test</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>
       <a class="test-row" href="${base}/test/meter?back=overview">
-        ${icon('meter')}<div class="grow"><b>Light meter</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>
+        ${icon('meter')}<div class="grow"><b>Light meter test</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>
       <a class="test-row" href="${base}/checklist">
         ${icon('list')}<div class="grow"><b>Checklist</b><div class="muted small">${prog.done} of ${prog.total} checked${fails ? ` · ${fails} failed` : ''}</div></div><span class="go">›</span></a>
 
-      <div style="text-align:center;margin-top:12px"><button class="linkbtn" data-act="delete" style="color:#ff8a95">Delete this camera</button></div>
+      <button class="btn block danger-soft" data-act="delete" style="margin-top:18px">${icon('trash')} Delete this camera</button>
     </div>`;
 
     $$('[data-outcome]', view).forEach((b) => b.addEventListener('click', async () => {
