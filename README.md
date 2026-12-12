@@ -8,7 +8,7 @@ A pocket inspection kit for buying used film cameras. Field Book walks you throu
 
 Open the live link, then add it to the Home Screen. It then opens full screen, works with no signal, and its data is safer from browser clean-ups.
 
-- **iPhone / iPad (iOS 26):** in Safari tap **•••** beside the address bar, then **Share**, then **View More**. Choose **Add to Home Screen**, keep **Open as Web App** on, and tap **Add**.
+- **iPhone / iPad (iOS 26):** in Safari tap the menu button at the left of the address bar (three lines, or **•••** on some layouts), then **Share**, then **View More**. Choose **Add to Home Screen**, keep **Open as Web App** on, and tap **Add**.
 - **iPhone / iPad (iOS 18 and earlier):** in Safari tap **Share** in the toolbar, then **Add to Home Screen**, then **Add**.
 - **Android (Chrome):** tap **⋮**, then **Add to Home screen** or **Install app**.
 

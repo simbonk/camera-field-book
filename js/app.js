@@ -380,7 +380,7 @@ function help(query) {
         <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes. For cameras you own, <b>Load film</b> and <b>Unload</b> keep a roll log with stock, ISO, push or pull, dates, shots and lab status.</li>
         <li><b>Seller report</b> on Overview writes the inspection up as plain text with headings. Edit out anything you don't want, then Copy or Share it. Prices are left off unless you switch them on.</li>
       </ol>
-      <p style="margin:0">On Home, switch between the contact sheet and the list with the button beside •••, and use the sort button to order by shelf, newest or name. The bar under each camera shows how far through its checklist you are: it turns green when every check is done, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
+      <p style="margin:0">On Home, switch between the contact sheet and the list with the button under the filters, and use the sort button beside it to order by shelf, loaded film, newest or name. The bar under each camera shows how far through its checklist you are, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
       <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
     `, s0 === 'start' || (!s0 && !store.getSessions().length))}
 
