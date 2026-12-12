@@ -1,8 +1,7 @@
 import { SensorRig } from '../sensors.js';
 import {
-  LIVE_SPEEDS, analyseCapture, formatSpeed, stopError, formatStops, grade, signature, synthCapture,
+  LIVE_SPEEDS, analyseCapture, formatSpeed, stopError, formatStops, grade, synthCapture,
 } from '../analysis.js';
-import * as store from '../store.js';
 import { esc, $, $$, icon, toast } from '../ui.js';
 import { renderSlowmo } from './slowmo.js';
 
@@ -10,19 +9,16 @@ const state = { mode: 'live', speed: '1/15' };
 
 export function renderShutter(root, ctx) {
   const { session: s } = ctx;
-  if (ctx.baseline) state.mode = 'live';
-  else if (ctx.mode === 'slowmo' || ctx.mode === 'live') state.mode = ctx.mode;
+  if (ctx.mode === 'slowmo' || ctx.mode === 'live') state.mode = ctx.mode;
   let inner = null;
 
   const draw = () => {
     if (inner) { inner(); inner = null; }
     root.innerHTML = `
-      ${ctx.baseline ? `
-        <div class="panel redline small muted">Fire this known-good camera at each speed. Each saved result becomes the ghost trace for this model in future inspections.</div>` : `
       <div class="seg" role="group" aria-label="Test method">
         <button data-mode="live" aria-pressed="${state.mode === 'live'}">Microphone</button>
         <button data-mode="slowmo" aria-pressed="${state.mode === 'slowmo'}">Slow-mo video</button>
-      </div>`}
+      </div>
       <div id="mode" style="margin-top:14px"></div>
       <div id="results" class="section"></div>`;
     $$('[data-mode]', root).forEach((b) => b.addEventListener('click', () => { state.mode = b.dataset.mode; draw(); }));
@@ -68,8 +64,6 @@ function renderLive(root, ctx, onSaved) {
   let timers = [];
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
   let result = null;
-  let ghost = null;
-  let showGhost = true;
   let manual = false;
   let view = null;
   let errorMsg = '';
@@ -116,7 +110,7 @@ function renderLive(root, ctx, onSaved) {
             <li><b>Wind the advance lever now</b> so the shutter is cocked. Don't fire yet.</li>
             <li><b>Hold the phone's bottom edge</b> (the microphone) a few centimetres from the camera. Don't rest the camera on the phone.</li>
           </ol>
-          ${ref ? '<div class="notice">1/60s is close to the limit of sound timing. Use it as a reference against your baseline, not as a verdict.</div>' : ''}
+          ${ref ? '<div class="notice">1/60s is close to the limit of sound timing. Treat it as a rough check, not a verdict.</div>' : ''}
         </div>
         ${errorMsg ? `<div class="notice red">${esc(errorMsg)}</div>` : ''}
         <button class="btn primary block" data-act="arm" ${phase === 'arming' ? 'disabled' : ''}>${icon('mic')} ${phase === 'arming' ? 'Starting microphone…' : `Ready · listen for ${esc(state.speed)}`}</button>
@@ -163,7 +157,6 @@ function renderLive(root, ctx, onSaved) {
         <div class="scope"><canvas id="scope"></canvas></div>
         <div class="row" style="justify-content:space-between">
           <span class="muted small">Drag the white cursors onto the two clicks.</span>
-          ${ghost ? `<button class="btn small" data-act="ghost" aria-pressed="${showGhost}">Ghost</button>` : ''}
         </div>
         <div class="readout">
           <div><div class="label">Measured</div><div class="v num" id="r-ms">${ms.toFixed(1)}<span class="small"> ms</span></div></div>
@@ -182,7 +175,6 @@ function renderLive(root, ctx, onSaved) {
         </div>`;
       $('[data-act="retake"]', el).addEventListener('click', () => { result = null; phase = 'idle'; stage(); });
       $('[data-act="save"]', el).addEventListener('click', save);
-      $('[data-act="ghost"]', el)?.addEventListener('click', () => { showGhost = !showGhost; stage(); });
       setupScope();
     }
   };
@@ -234,7 +226,6 @@ function renderLive(root, ctx, onSaved) {
     result = res;
     manual = false;
     phase = 'result';
-    ghost = await store.getBaseline(s.cameraModelId, state.speed).catch(() => null);
     if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
     stage();
   }
@@ -259,15 +250,8 @@ function renderLive(root, ctx, onSaved) {
     };
     s.shutterTests = s.shutterTests || [];
     s.shutterTests.push(test);
-    if (ctx.baseline) {
-      s.isBaselineReference = true;
-      await store.putBaseline({
-        modelId: s.cameraModelId, speed: state.speed, sessionId: s.sessionId, measuredMs: test.measuredMs,
-        savedAt: test.at, signature: signature(result.env, result.startMs, Math.max(400, ms * 1.6 + 300)),
-      });
-    }
     await ctx.save();
-    toast(`${state.speed} saved${ctx.baseline ? ' as baseline' : ''}`);
+    toast(`${state.speed} saved`);
     onSaved();
     // Advance to the next untested speed for one-handed flow.
     const idx = speeds.findIndex((x) => x.label === state.speed);
@@ -312,21 +296,6 @@ function renderLive(root, ctx, onSaved) {
       // Selection
       g.fillStyle = 'rgba(255,255,255,0.07)';
       g.fillRect(x(r.startMs), 16, x(r.endMs) - x(r.startMs), H - 38);
-
-      // Ghost baseline
-      if (ghost && showGhost && ghost.signature) {
-        const sg = ghost.signature;
-        const per = sg.spanMs / sg.bins.length;
-        g.strokeStyle = 'rgba(240,168,28,0.75)'; g.lineWidth = 1.25; g.beginPath();
-        sg.bins.forEach((v, k) => {
-          const px = x(r.startMs - sg.offsetMs + k * per);
-          const py = mid - Math.sqrt(v) * (waveH / 2 - 6);
-          if (k) g.lineTo(px, py); else g.moveTo(px, py);
-        });
-        g.stroke();
-        const gx = x(r.startMs + ghost.measuredMs);
-        g.setLineDash([3, 3]); g.beginPath(); g.moveTo(gx, 16); g.lineTo(gx, H - 22); g.stroke(); g.setLineDash([]);
-      }
 
       // Envelope
       g.strokeStyle = '#d9d9d5'; g.lineWidth = 1;

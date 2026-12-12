@@ -42,7 +42,6 @@ async function route() {
     const s = store.getSession(b);
     if (!s) return go('/');
     if (c === 'wrap') return wrap(s);
-    if (c === 'baseline') return workspace(s, 'shutter', { baseline: true });
     return workspace(s, c || 'checklist', { query });
   }
   go('/');
@@ -105,7 +104,6 @@ function garage() {
         <div class="badges">
           <span class="badge ${stc}">${st}</span>
           ${sum ? `<span class="badge ${sum.cls}">${sum.text}</span>` : ''}
-          ${s.isBaselineReference ? '<span class="badge ok">Baseline</span>' : ''}
         </div>
       </div>
     </a>`;
@@ -207,7 +205,7 @@ function quick(tab, query) {
   </nav>`;
   const view = $('#tabview', app);
   const ctx = {
-    session: scratch, profile: p, save: async () => {}, baseline: false, quick: true,
+    session: scratch, profile: p, save: async () => {}, quick: true,
     open: query.get('open'), mode: query.get('mode'),
   };
   if (tab === 'shutter') {
@@ -363,20 +361,20 @@ function workspace(s, tab, opts = {}) {
   app.innerHTML = `
   ${topbar({
     back: '/',
-    kicker: opts.baseline ? 'Baseline calibration' : 'Inspection',
+    kicker: 'Inspection',
     title: esc(p.name),
     sub: [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).map((t) => `<span class="ident">${esc(t)}</span>`).join('') + battLine(p),
-    right: opts.baseline ? '' : `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div><a class="btn small" href="#/s/${s.sessionId}/wrap">Finish</a>`,
+    right: `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div><a class="btn small" href="#/s/${s.sessionId}/wrap">Finish</a>`,
   })}
   <main class="view" id="tabview"></main>
-  ${opts.baseline ? '' : `
+  ${`
   <nav class="tabbar" aria-label="Inspection">
     ${tabs.map(([k, l, ic]) => `<a href="#/s/${s.sessionId}/${k}" ${k === tab ? 'aria-current="page"' : ''}>${icon(ic)}<span>${l}${k === 'checklist' ? ` <span class="num">${prog.done}/${prog.total}</span>` : ''}</span></a>`).join('')}
   </nav>`}`;
 
   const view = $('#tabview', app);
   const ctx = {
-    session: s, profile: p, save: () => store.saveSession(s), baseline: !!opts.baseline,
+    session: s, profile: p, save: () => store.saveSession(s),
     open: opts.query ? opts.query.get('open') : null,
     mode: opts.query ? opts.query.get('mode') : null,
   };
@@ -437,13 +435,6 @@ function wrap(s) {
         <input class="input num" data-f="pricePaid" inputmode="decimal" value="${esc(draft.pricePaid)}" placeholder="${s.askingPrice ?? ''}"></label>` : ''}
       <label class="field"><span class="label">Notes</span>
         <textarea class="input" data-f="notes" placeholder="Condition, what the seller said, why you passed…">${esc(draft.notes)}</textarea></label>
-
-      ${s.outcome === 'purchased' ? `
-      <div class="panel">
-        <span class="label">Baseline calibration</span>
-        <p class="muted small">Record this known-good body at 1s to 1/30s (plus 1/60s). The sound and vibration signature is shown as a ghost trace when you test the same model in the field.</p>
-        <a class="btn block" href="#/s/${s.sessionId}/baseline">${icon('shutter')} Calibrate baseline</a>
-      </div>` : ''}
 
       <div class="row" style="justify-content:space-between">
         <a class="linkbtn" href="#/s/${s.sessionId}/checklist">Back to inspection</a>

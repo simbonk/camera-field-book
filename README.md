@@ -24,7 +24,6 @@ Updates: the page is fetched network-first (with a 2.5 s fallback to the cached 
 | Area | Status |
 | --- | --- |
 | Garage: session cards with camera icon, finish, serial, date/location, price, shutter badge, status; Owned / Passed / All filter | Done |
-| Baseline calibration of a purchased body (1s–1/30s + 1/60s), shown as a ghost trace in later tests of the same model | Done |
 | New inspection: 12 built-in models, finish, finder/variant, asking price, serial, location | Done |
 | Field checklist: model quirks sorted by frequency (common expanded, moderate amber, rare collapsed) + universal checklist; pass / fail / note | Done |
 | Shutter Lab A: microphone only, step-by-step (quiet, set speed, cock, ready), one firing per run with auto-stop and a Stop button, draggable cursors, ms / speed / stop error | Done |
@@ -54,11 +53,11 @@ js/views/*.js                             Checklist, Shutter Lab, Slow-mo, Tools
 
 ## Privacy and storage
 
-Sessions, checklists, test results, baselines and custom profiles are stored in IndexedDB on the device. Raw audio and video clips stay in memory only. Audio is reduced to an envelope right after analysis, and video object URLs are revoked when the analysis finishes.
+Sessions, checklists, test results and custom profiles are stored in IndexedDB on the device. Raw audio and video clips stay in memory only. Audio is reduced to an envelope right after analysis, and video object URLs are revoked when the analysis finishes.
 
 ## Known limits
 
-- The live test times the gap between the two shutter clicks. That is reliable from 1s to about 1/30s. 1/60s is a reference against your own baseline, not a verdict.
+- The live test times the gap between the two shutter clicks. That is reliable from 1s to about 1/30s. 1/60s is a rough check, not a verdict.
 - The shutter test is microphone only. It needs a quiet room; a loud noise in the first second after arming is ignored, and the run stops after one firing so winding on is never counted.
 - Slow-mo decoding seeks frame by frame through a `<video>` element instead of WebCodecs, so it works on iOS Safari. Clips are capped at 2,400 frames (10 s at 240 fps); trim them first.
 - Some phones save high-fps clips as slowed-down 30 fps files. Choose "Slowed-down file" for those.
