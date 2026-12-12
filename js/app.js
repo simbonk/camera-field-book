@@ -1,6 +1,6 @@
 import * as store from './store.js';
 import { iconFor, sortQuirks } from './cameras.js';
-import { esc, $, $$, icon, toast, fmtDate, money, battLine } from './ui.js';
+import { esc, $, $$, icon, toast, fmtDate, money, battLine, copyText } from './ui.js';
 import { grade, formatSpeed, formatStops } from './analysis.js';
 import { renderChecklist, checklistProgress } from './views/checklist.js';
 import { renderShutter } from './views/shutter.js';
@@ -9,7 +9,7 @@ import { renderImporter } from './views/importer.js';
 import { renderEditor } from './views/editor.js';
 import { shutterSummary, meterSummary, autoVerdict, verdictOf, TEST_IDS } from './tests.js';
 import { rollsHTML, bindRolls, rememberFilm } from './views/rolls.js';
-import { drawReport, reportFileName } from './views/report.js';
+import { buildReportText } from './views/report.js';
 
 const app = $('#app');
 let cleanup = null;
@@ -363,7 +363,7 @@ function help(query) {
         <li>Choose the finish and finder, add the serial number and asking price if you have them, then tap <b>Start inspection</b>.</li>
         <li>Work down the <b>Checklist</b>. Mark each item <b>Pass</b>, <b>Fail</b> or <b>N/A</b> (when it doesn't apply to this camera). Use the pencil to add a note.</li>
         <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes. For cameras you own, <b>Load film</b> and <b>Unload</b> keep a roll log with stock, ISO, push or pull, dates, shots and lab status.</li>
-        <li><b>Seller report</b> on Overview makes a one-page summary of the inspection. Share it as an image, or tap Print / PDF. Prices are left off unless you switch them on.</li>
+        <li><b>Seller report</b> on Overview writes the inspection up as plain text with headings. Edit out anything you don't want, then Copy or Share it. Prices are left off unless you switch them on.</li>
       </ol>
       <p style="margin:0">On Home, switch between the contact sheet and the list with the button beside •••, and use the sort button to order by shelf, newest or name. The bar under each camera shows how far through its checklist you are: it turns green when every check is done, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
       <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
@@ -561,39 +561,31 @@ function reportScreen(s) {
   app.innerHTML = `
   ${header(s, p, { back: `/s/${s.sessionId}/overview`, kicker: 'Seller report', right: '' })}
   <main class="view stack">
+    <p class="muted small" style="margin:0">Plain text that pastes cleanly into a listing or message. Edit or delete anything before you send it.</p>
     <div class="ov-grid report-opts">
       <label class="switch"><input type="checkbox" data-o="prices"><span>Include prices</span></label>
       <label class="switch"><input type="checkbox" data-o="notes" checked><span>Include notes</span></label>
     </div>
-    <div class="report-wrap"><div class="muted small" id="rep-status">Drawing the report…</div><img id="report-img" alt="Inspection report"></div>
+    <textarea class="input report-text" id="report-text" spellcheck="true" autocapitalize="sentences"></textarea>
   </main>
   <div class="dock row" style="gap:10px">
-    <button class="btn block" data-act="print">Print / PDF</button>
-    <button class="btn primary block" data-act="share">${icon('download')} Share</button>
+    <button class="btn block" data-act="copy">${icon('copy')} Copy</button>
+    <button class="btn primary block" data-act="share">Share</button>
   </div>`;
-  let blob = null;
-  const render = async () => {
-    const cv = await drawReport(s, p, opts);
-    blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
-    const img = $('#report-img', app);
-    if (!img) return;
-    if (img.src) URL.revokeObjectURL(img.src);
-    img.src = URL.createObjectURL(blob);
-    $('#rep-status', app).classList.add('hidden');
-  };
-  $$('[data-o]', app).forEach((el) => el.addEventListener('change', () => { opts[el.dataset.o] = el.checked; render(); }));
+  const ta = $('#report-text', app);
+  let edited = false;
+  const fill = () => { ta.value = buildReportText(s, p, opts); edited = false; };
+  ta.addEventListener('input', () => { edited = true; });
+  $$('[data-o]', app).forEach((el) => el.addEventListener('change', () => {
+    if (edited && !confirm('Rebuild the report? Your edits to the text will be replaced.')) { el.checked = !el.checked; return; }
+    opts[el.dataset.o] = el.checked; fill();
+  }));
+  $('[data-act="copy"]', app).addEventListener('click', async () => { await copyText(ta.value); toast('Report copied'); });
   $('[data-act="share"]', app).addEventListener('click', async () => {
-    if (!blob) return;
-    const file = new File([blob], reportFileName(s, p), { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: `${p.name} inspection` }); } catch {}
-      return;
-    }
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
-    document.body.append(a); a.click(); a.parentNode.removeChild(a);
+    if (navigator.share) { try { await navigator.share({ title: `${p.name} inspection`, text: ta.value }); } catch {} return; }
+    await copyText(ta.value); toast('Report copied');
   });
-  $('[data-act="print"]', app).addEventListener('click', () => window.print());
-  render();
+  fill();
 }
 
 function header(s, p, { back = '/', kicker = 'Inspection', right } = {}) {
@@ -685,7 +677,7 @@ function overview(view, s, p) {
 
       <section class="ov-sec">
         <h2 class="ov-h">Share</h2>
-        <a class="test-row" href="${base}/report">${icon('copy')}<div class="grow"><b>Seller report</b><div class="muted small">A one-page summary to share, save or print</div></div><span class="go">›</span></a>
+        <a class="test-row" href="${base}/report">${icon('copy')}<div class="grow"><b>Seller report</b><div class="muted small">The inspection as text you can edit and share</div></div><span class="go">›</span></a>
       </section>
 
       <button class="btn block danger-soft" data-act="delete">${icon('trash')} Delete this camera</button>

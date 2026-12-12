@@ -777,15 +777,6 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 .roll-sheet .input { min-height: 46px; font-size: 16px; }
 
 /* ---------- Seller report ---------- */
-.report-wrap { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #f5f3ee; min-height: 120px; display: grid; place-items: center; }
-.report-wrap img { display: block; width: 100%; height: auto; }
-.report-wrap #rep-status { color: #45464a; padding: 24px; }
+.report-text { min-height: 55vh; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
 .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--ink-2); }
 .switch input { width: 22px; height: 22px; accent-color: var(--ink); }
-@media print {
-  @page { margin: 0; }
-  body, #app { position: static !important; background: #fff !important; }
-  #app > *:not(main) , .report-opts, #rep-status { display: none !important; }
-  main.view { overflow: visible !important; padding: 0 !important; }
-  .report-wrap { border: 0; border-radius: 0; }
-}
