@@ -43,13 +43,29 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(caches.match('./index.html').then((r) => r || fetch(req)));
+    // Network first for the page so deploys show up, but never wait more than 2.5 s:
+    // in a dead zone the cached shell wins.
+    const net = fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); }
+      return res;
+    });
+    const cached = caches.match('./index.html');
+    const timeout = new Promise((r) => setTimeout(r, 2500)).then(() => cached);
+    e.respondWith(
+      Promise.race([net, timeout]).then((r) => r || net).catch(() => cached.then((c) => c || Response.error())),
+    );
     return;
   }
+  // Stale-while-revalidate: instant (and offline) from cache, refreshed in the background
+  // so a new deploy is picked up on the next launch.
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-      return res;
+    caches.open(VERSION).then((cache) => cache.match(req, { ignoreSearch: true }).then((hit) => {
+      const net = fetch(req).then((res) => {
+        if (res.ok) cache.put(req, res.clone()); // clone before the body is read
+        return res;
+      }).catch(() => hit);
+      if (hit) { e.waitUntil(net); return hit; }
+      return net;
     })),
   );
 });

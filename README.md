@@ -13,6 +13,12 @@ npx http-server -p 8080 .
 
 To use it on a phone, host the folder on any HTTPS static host (GitHub Pages works), open it in Safari or Chrome, and use **Add to Home Screen**. After the first load it works with no signal.
 
+## Deploy on Vercel
+
+Import the repo in Vercel and keep the defaults: Framework Preset **Other**, no build command, output directory = project root. `vercel.json` sets the headers the PWA needs (no-cache on `sw.js` and `index.html`, manifest content type, and a Permissions-Policy that allows mic, camera and motion sensors). Vercel serves HTTPS, which the service worker and sensors require.
+
+Updates: the page is fetched network-first (with a 2.5 s fallback to the cached copy), and other files are served from cache and refreshed in the background, so a new deploy shows up within a launch or two. Bump `VERSION` in `sw.js` when you want to drop old caches outright.
+
 ## What's in it
 
 | Area | Status |
