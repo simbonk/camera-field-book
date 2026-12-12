@@ -4,25 +4,41 @@ import { BUILT_INS } from './cameras.js';
 
 let profiles = [];
 // Backup bookkeeping: when data last changed and when it was last backed up.
-const LS = { changed: 'fb.changedAt', backup: 'fb.lastBackup', snooze: 'fb.backupSnooze' };
+const LS = { changed: 'fb.changedAt', backup: 'fb.lastBackup', active: 'fb.activeMin', base: 'fb.nudgeBase' };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const touch = () => lsSet(LS.changed, new Date().toISOString());
 export const lastBackup = () => lsGet(LS.backup);
-export function markBackedUp() { lsSet(LS.backup, new Date().toISOString()); lsSet(LS.snooze, ''); }
-export function snoozeBackup(days = 3) { lsSet(LS.snooze, new Date(Date.now() + days * 864e5).toISOString()); }
-// Ask for a backup once a year: changes since the last backup (or since the first inspection) and 365 days passed.
+
+// Backup nudge, measured only on this phone:
+// - Active use is minutes the app is open and on screen (counted once a minute).
+// - The save icon shows when something changed since the last backup or "Ignore", and either
+//   10 or more cameras were added since then, or 90 days passed with at least 2 hours of use.
+// Light users never see it. Backing up or ignoring starts the count again.
+const NUDGE = { cameras: 10, days: 90, minutes: 120 };
+export const activeMinutes = () => Number(lsGet(LS.active)) || 0;
+export function tickActive() { lsSet(LS.active, String(activeMinutes() + 1)); }
+const nudgeBase = () => {
+  try { const b = JSON.parse(lsGet(LS.base) || 'null'); if (b && b.at) return b; } catch {}
+  const first = sessions.reduce((m, s) => (s.createdAt && s.createdAt < m ? s.createdAt : m), lsGet(LS.backup) || new Date().toISOString());
+  return { at: lsGet(LS.backup) || first, min: 0 };
+};
+const resetNudge = () => lsSet(LS.base, JSON.stringify({ at: new Date().toISOString(), min: activeMinutes() }));
+export function markBackedUp() { lsSet(LS.backup, new Date().toISOString()); resetNudge(); }
+export function ignoreBackup() { resetNudge(); }
 export function backupDue() {
   if (!sessions.length) return null;
-  const last = lsGet(LS.backup);
+  const base = nudgeBase();
   const changed = lsGet(LS.changed) || sessions[0].updatedAt || sessions[0].createdAt;
-  if (last && changed && changed <= last) return null;
-  const snooze = lsGet(LS.snooze);
-  if (snooze && snooze > new Date().toISOString()) return null;
-  const since = last || sessions.reduce((m, s) => (s.createdAt < m ? s.createdAt : m), sessions[0].createdAt);
-  const days = (Date.now() - new Date(since)) / 864e5;
-  const pending = last ? sessions.filter((s) => (s.updatedAt || s.createdAt) > last).length : sessions.length;
-  if (days >= 365) return { last, pending, days: Math.floor(days) };
+  if (!changed || changed <= base.at) return null;
+  const added = sessions.filter((s) => (s.createdAt || '') > base.at).length;
+  const days = (Date.now() - new Date(base.at)) / 864e5;
+  const used = activeMinutes() - (base.min || 0);
+  if (added >= NUDGE.cameras || (days >= NUDGE.days && used >= NUDGE.minutes)) {
+    const last = lsGet(LS.backup);
+    const pending = last ? sessions.filter((s) => (s.updatedAt || s.createdAt) > last).length : sessions.length;
+    return { last, pending, added, hours: Math.round(used / 60) };
+  }
   return null;
 }
 let sessions = [];

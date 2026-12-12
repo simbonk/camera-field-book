@@ -790,3 +790,7 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 /* Experimental marker (slow-mo video) */
 .exp-star { color: var(--red); font-weight: 600; margin-left: 2px; }
 .exp-note { margin: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--ink-3); }
+
+/* Backup nudge: a small save icon in the Home header */
+.save-nudge { position: relative; }
+.save-nudge i { position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--bg); }

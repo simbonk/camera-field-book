@@ -190,6 +190,7 @@ function garage() {
   <header class="topbar">
     <div class="topbar-row">
       <div class="title wordmark"><h1>Field&nbsp;Book</h1><span class="rl"></span></div>
+      ${due ? `<button class="iconbtn save-nudge" data-act="nudge" aria-label="Back up your data" aria-haspopup="dialog">${icon('download')}<i aria-hidden="true"></i></button>` : ''}
       <button class="iconbtn" data-act="menu" aria-label="Menu" aria-haspopup="dialog">${icon('more')}</button>
     </div>
     <div class="filters" role="group" aria-label="Filter">
@@ -198,10 +199,6 @@ function garage() {
     <div class="scale"></div>
   </header>
   <main class="view">
-    ${due ? `<div class="panel backup-nudge">
-      <div class="small"><b>Back up your inspections.</b> ${due.last ? `${due.pending} inspection${due.pending === 1 ? '' : 's'} changed since your last backup on ${fmtDate(due.last)}.` : `You have ${due.pending} inspection${due.pending === 1 ? '' : 's'} and no backup yet.`} If the phone clears website data, a backup file is the only copy.</div>
-      <div class="row"><button class="btn small primary" data-act="backup">${icon('download')} Back up</button><button class="btn small" data-act="snooze">Not now</button></div>
-    </div>` : ''}
     ${list.length ? `<div class="viewbar">
       <span class="label">${list.length} camera${list.length === 1 ? '' : 's'} · ${SORTS.find((x) => x[0] === sort)[1]}</span>
       <div class="sort-wrap">
@@ -232,9 +229,34 @@ function garage() {
   $$('[data-sort]', app).forEach((b) => b.addEventListener('click', () => { ui.garageSort = b.dataset.sort; setPref('sort', ui.garageSort); document.removeEventListener('click', closeSort, true); garage(); }));
   $('[data-act="view"]', app)?.addEventListener('click', () => { ui.garageView = grid ? 'list' : 'grid'; setPref('view', ui.garageView); garage(); });
   $('[data-act="menu"]', app).addEventListener('click', openMenu);
-  $('[data-act="backup"]', app)?.addEventListener('click', () => backUp().then(garage));
-  $('[data-act="snooze"]', app)?.addEventListener('click', () => { store.snoozeBackup(30); garage(); });
+  $('[data-act="nudge"]', app)?.addEventListener('click', () => openBackupNudge(due));
 }
+
+// The small save icon on Home opens this: why to back up, and a one-tap backup.
+function openBackupNudge(due) {
+  const back = document.createElement('div');
+  back.className = 'sheet-back';
+  back.innerHTML = `
+    <div class="sheet" role="dialog" aria-label="Back up">
+      <div class="grab" aria-hidden="true"></div>
+      <button class="iconbtn sheet-x" data-act="close" aria-label="Close">${icon('x')}</button>
+      <h2 class="sheet-title">Save a backup</h2>
+      <p class="small" style="margin:0 0 10px">Nothing in Field Book is backed up to the cloud. Your inspections live only on this phone, so if Safari clears website data or the app is removed, they're gone.</p>
+      <p class="muted small" style="margin:0 0 16px">${due.last ? `Last backup ${fmtDate(due.last)}. ${due.pending} inspection${due.pending === 1 ? ' has' : 's have'} changed since.` : `You have ${due.pending} inspection${due.pending === 1 ? '' : 's'} and no backup yet.`} A backup is one small file saved to your phone. It takes about 10 seconds.</p>
+      <button class="btn primary block" data-act="save">${icon('download')} Back up now</button>
+      <button class="btn block" data-act="ignore" style="margin-top:8px">Ignore</button>
+    </div>`;
+  document.body.append(back);
+  requestAnimationFrame(() => back.classList.add('open'));
+  const close = () => { back.classList.remove('open'); setTimeout(() => back.parentNode && back.parentNode.removeChild(back), 200); };
+  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  $('[data-act="close"]', back).addEventListener('click', close);
+  $('[data-act="save"]', back).addEventListener('click', () => backUp().then(() => { close(); garage(); }));
+  $('[data-act="ignore"]', back).addEventListener('click', () => { store.ignoreBackup(); close(); garage(); });
+}
+
+// Count minutes of real use (app open and on screen) for the backup nudge.
+setInterval(() => { if (document.visibilityState === 'visible') store.tickActive(); }, 60000);
 
 // Save every inspection and custom camera to one JSON file.
 async function backUp() {
@@ -413,7 +435,7 @@ function help(query) {
 
     ${sec('data', 'Your data and backups', `
       <p style="margin:0">Everything stays on this phone: there is no account and nothing is uploaded. Field Book counts anonymous visits to see which screens are used, without camera details or ids.</p>
-      <p style="margin:0">The phone can clear website data. Safari may do it after about a week without a visit (the Home Screen app is exempt), and deleting the Home Screen app always does. Tap <b>Back up</b> in the ••• menu to save a file. Use <b>Restore</b> to load it on a new phone or after reinstalling. Field Book reminds you once a year if there are changes you haven't backed up.</p>
+      <p style="margin:0">The phone can clear website data. Safari may do it after about a week without a visit (the Home Screen app is exempt), and deleting the Home Screen app always does. Tap <b>Back up</b> in the ••• menu to save a file. Use <b>Restore</b> to load it on a new phone or after reinstalling. If you use Field Book a lot, a small save icon appears at the top of Home: after 10 new cameras, or after 3 months with at least 2 hours of use. Tap it to back up or ignore it. Light users never see it.</p>
     `, s0 === 'data')}
 
     ${sec('issues', 'Report an issue', `
