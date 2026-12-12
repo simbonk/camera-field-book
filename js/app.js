@@ -376,11 +376,27 @@ function help(query) {
       <div class="stack small">${body}</div>
     </details>`;
   const s0 = query.get('s');
+  // Not installed yet: the install steps come first and open. Installed: they sit lower, closed.
+  const installSec = sec('install', 'Add to Home Screen', `
+      ${isStandalone() ? '<p style="margin:0"><b>You are already using the Home Screen app.</b> Nothing to do here.</p>' : ''}
+      <p style="margin:0">It opens full screen, works offline at the market, and Safari is less likely to clear its data.</p>
+      ${isStandalone() ? '<details class="install-more"><summary class="linkbtn">Install on another phone</summary>' : ''}
+      <div class="label ink steps-head">iPhone and iPad${ios && !isStandalone() ? ' · this device' : ''}</div>
+      ${iosSteps}
+      <div class="label ink steps-head">Android · Chrome${!ios && !isStandalone() ? ' · likely this device' : ''}</div>
+      <ol class="steps">
+        <li>Tap the ${sk('<circle cx="12" cy="6" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18" r="1.3"/>')} menu at the top right.</li>
+        <li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li>
+      </ol>
+      ${isStandalone() ? '</details>' : ''}
+      <p class="muted" style="margin:0">The Home Screen app keeps its own data, separate from Safari. If you started in Safari, back up there and restore in the Home Screen app.</p>
+    `, s0 === 'install' || (!s0 && !isStandalone()));
   app.innerHTML = `
   ${topbar({ back: '/', kicker: 'Help', title: 'Using Field Book' })}
   <main class="view stack">
     <p class="muted small" style="margin:0">Field Book helps you check a used film camera in the shop or at the market: work through its known faults, time the shutter, test the meter, and keep notes on what you bought or passed on.</p>
 
+    ${isStandalone() ? '' : installSec}
     ${sec('start', 'Inspect a camera', `
       <ol class="steps">
         <li>Tap <b>New inspection</b>, then pick the camera. Type in the filter box (for example "nikon" or "f3") to narrow the list.</li>
@@ -422,20 +438,7 @@ function help(query) {
       <p style="margin:0">To change a camera's faults or icon, pick it and tap <b>Edit</b>. Built-in cameras can be reset to their defaults. A camera you added can be deleted from the bottom of its Edit page. Inspections you already did of it keep their checklist.</p>
     `, s0 === 'cameras')}
 
-    ${sec('install', 'Add to Home Screen', `
-      ${isStandalone() ? '<p style="margin:0"><b>You are already using the Home Screen app.</b> Nothing to do here.</p>' : ''}
-      <p style="margin:0">It opens full screen, works offline at the market, and Safari is less likely to clear its data.</p>
-      ${isStandalone() ? '<details class="install-more"><summary class="linkbtn">Install on another phone</summary>' : ''}
-      <div class="label ink steps-head">iPhone and iPad${ios && !isStandalone() ? ' · this device' : ''}</div>
-      ${iosSteps}
-      <div class="label ink steps-head">Android · Chrome${!ios && !isStandalone() ? ' · likely this device' : ''}</div>
-      <ol class="steps">
-        <li>Tap the ${sk('<circle cx="12" cy="6" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="18" r="1.3"/>')} menu at the top right.</li>
-        <li>Tap <b>Add to Home screen</b> or <b>Install app</b>, then <b>Install</b>.</li>
-      </ol>
-      ${isStandalone() ? '</details>' : ''}
-      <p class="muted" style="margin:0">The Home Screen app keeps its own data, separate from Safari. If you started in Safari, back up there and restore in the Home Screen app.</p>
-    `, s0 === 'install')}
+    ${isStandalone() ? installSec : ''}
 
     ${sec('data', 'Your data and backups', `
       <p style="margin:0">Everything stays on this phone: there is no account and nothing is uploaded. Field Book counts anonymous visits to see which screens are used, without camera details or ids.</p>
