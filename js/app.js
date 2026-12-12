@@ -433,7 +433,7 @@ function overview(view, s, p) {
         <div class="hero-icon-sm">${iconFor(p, s.finish)}</div>
         <div class="grow">
           <div class="muted small">${fmtDate(s.createdAt)}${s.location ? ` · ${esc(s.location)}` : ''}</div>
-          ${s.askingPrice != null ? `<div class="num small">Asking ${money(s.askingPrice)}</div>` : ''}
+          ${s.outcome === 'purchased' && s.pricePaid != null ? `<div class="num small">Paid ${money(s.pricePaid)}${s.askingPrice != null && s.askingPrice !== s.pricePaid ? ` <span class="muted">· asked ${money(s.askingPrice)}</span>` : ''}</div>` : s.askingPrice != null ? `<div class="num small">Asking ${money(s.askingPrice)}</div>` : ''}
         </div>
       </div>
       <div class="seg" role="group" aria-label="Status">
