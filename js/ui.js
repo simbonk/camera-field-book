@@ -12,6 +12,7 @@ const P = {
   tools: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L21 21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   ev: '<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 12l4-4"/>',
+  meter: '<path d="M4 17a8 8 0 0116 0"/><path d="M12 17l4-6"/><path d="M4 20h16"/>',
   loupe: '<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/><path d="M7.5 10h5M10 7.5v5"/>',
   note: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',

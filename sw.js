@@ -1,5 +1,5 @@
 // Offline-first service worker: precache the whole app shell, serve cache-first.
-const VERSION = 'fb-v1';
+const VERSION = 'fb-v2';
 const SHELL = [
   './',
   './index.html',
@@ -11,12 +11,15 @@ const SHELL = [
   './js/capture-worklet.js',
   './js/checklist.js',
   './js/db.js',
+  './js/exif.js',
   './js/icons.js',
   './js/sensors.js',
+  './js/silhouettes.js',
   './js/store.js',
   './js/ui.js',
   './js/views/checklist.js',
   './js/views/importer.js',
+  './js/views/meter.js',
   './js/views/shutter.js',
   './js/views/slowmo.js',
   './js/views/tools.js',

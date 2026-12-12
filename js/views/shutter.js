@@ -11,6 +11,7 @@ const state = { mode: 'live', speed: '1/15' };
 export function renderShutter(root, ctx) {
   const { session: s } = ctx;
   if (ctx.baseline) state.mode = 'live';
+  else if (ctx.mode === 'slowmo' || ctx.mode === 'live') state.mode = ctx.mode;
   let inner = null;
 
   const draw = () => {

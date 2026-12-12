@@ -87,7 +87,7 @@ const RAW = [
   },
   {
     id: 'nikon-f3', name: 'Nikon F3', brand: 'Nikon',
-    shutterOrientation: 'horizontal', shutterType: 'hybrid', maxShutterSpeed: '1/2000',
+    shutterOrientation: 'horizontal', shutterType: 'electronic', maxShutterSpeed: '1/2000',
     shutterNote: 'Electronic 8s–1/2000s, mechanical 1/60s backup',
     availableFinishes: ['black'], batterySpec: '2x SR44 / LR44',
     variants: ['DE-2 standard', 'DE-3 HP high-eyepoint', 'DA-2 action', 'DW-3 waist-level'],
@@ -326,8 +326,8 @@ export const BUILT_INS = RAW.map((m) => ({
   builtIn: true,
   svg: {
     viewBox: '0 0 120 80',
-    ...(m.availableFinishes.includes('silver-black') ? { silverBlack: cameraSVG(m.icon, 'silver-black') } : {}),
-    ...(m.availableFinishes.includes('black') ? { black: cameraSVG(m.icon, 'black') } : {}),
+    ...(m.availableFinishes.includes('silver-black') ? { silverBlack: cameraSVG(m.id, 'silver-black') } : {}),
+    ...(m.availableFinishes.includes('black') ? { black: cameraSVG(m.id, 'black') } : {}),
   },
 }));
 

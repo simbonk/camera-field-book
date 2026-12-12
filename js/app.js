@@ -10,6 +10,7 @@ import { renderImporter } from './views/importer.js';
 const app = $('#app');
 let cleanup = null;
 const ui = { garageFilter: 'all', setup: null };
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // ---------- Router ----------
 function parse() {
@@ -26,14 +27,14 @@ async function route() {
   window.scrollTo(0, 0);
   const [a, b, c] = parts;
   if (!a) return garage();
-  if (a === 'new') return setup();
+  if (a === 'new') return b ? setup(decodeURIComponent(b)) : picker();
   if (a === 'import') return mount(renderImporter, { fromId: query.get('from'), back: query.get('back') });
   if (a === 's' && b) {
     const s = store.getSession(b);
     if (!s) return go('/');
     if (c === 'wrap') return wrap(s);
     if (c === 'baseline') return workspace(s, 'shutter', { baseline: true });
-    return workspace(s, c || 'checklist');
+    return workspace(s, c || 'checklist', { query });
   }
   go('/');
 }
@@ -107,6 +108,11 @@ function garage() {
     <div class="scale"></div>
   </header>
   <main class="view">
+    ${!isStandalone() && !localStorage.getItem('fb.a2hsDismissed') ? `
+    <div class="tip" id="a2hs">
+      <div class="grow small"><b>Add to Home Screen</b> for full-screen tools and offline use. ${/iphone|ipad/i.test(navigator.userAgent) ? 'In Safari tap Share, then Add to Home Screen.' : 'Use your browser menu, then Install app.'}</div>
+      <button class="iconbtn" data-act="a2hs" aria-label="Dismiss">${icon('x')}</button>
+    </div>` : ''}
     <div class="seg" role="group" aria-label="Filter">
       ${[['owned', 'Owned'], ['passed', 'Passed'], ['all', 'All']].map(([k, l]) =>
         `<button data-filter="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
@@ -130,6 +136,7 @@ function garage() {
   <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} New inspection</a></div>`;
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
+  $('[data-act="a2hs"]', app)?.addEventListener('click', () => { localStorage.setItem('fb.a2hsDismissed', '1'); $('#a2hs', app).remove(); });
   $('[data-act="export"]', app).addEventListener('click', async () => {
     const data = await store.exportAll();
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
@@ -145,79 +152,71 @@ function garage() {
   });
 }
 
-// ---------- New inspection ----------
-function setup() {
-  const st = ui.setup || (ui.setup = { modelId: null, finish: null, variant: '', serial: '', asking: '', location: '' });
+// ---------- New inspection, step 1: pick a camera ----------
+function picker() {
   const profiles = store.getProfiles();
-  const p = st.modelId ? store.getProfile(st.modelId) : null;
-  if (p && !p.availableFinishes.includes(st.finish)) st.finish = p.availableFinishes[0];
-
-  const pick = (m) => `
-    <button class="pick" data-model="${esc(m.id)}" aria-pressed="${st.modelId === m.id}">
-      <div class="icon">${iconFor(m, m.availableFinishes.includes('silver-black') && st.modelId !== m.id ? 'silver-black' : (st.modelId === m.id ? st.finish : m.availableFinishes[0]))}</div>
-      <div class="name">${esc(m.name)}</div>
-      <div class="tag">${m.custom ? 'Custom' : m.overridden ? 'Customized' : esc(m.maxShutterSpeed ? `${m.shutterType} · ${m.maxShutterSpeed}` : m.shutterType)}</div>
-    </button>`;
-
-  const variants = p && p.variants && p.variants.length ? p.variants : null;
-
+  const st = ui.setup;
   app.innerHTML = `
-  ${topbar({ back: '/', kicker: 'New inspection', title: p ? esc(p.name) : 'Choose a camera' })}
+  ${topbar({ back: '/', kicker: 'New inspection · step 1 of 2', title: 'Choose a camera' })}
   <main class="view">
     <div class="picker">
-      ${profiles.map(pick).join('')}
+      ${profiles.map((m) => `
+        <a class="pick" href="#/new/${encodeURIComponent(m.id)}" aria-pressed="${st && st.modelId === m.id}">
+          <div class="icon">${iconFor(m, m.availableFinishes.includes('silver-black') ? 'silver-black' : m.availableFinishes[0])}</div>
+          <div class="name">${esc(m.name)}</div>
+          <div class="tag">${m.custom ? 'Custom' : m.overridden ? 'Customized' : esc(m.maxShutterSpeed ? `${m.shutterType} · ${m.maxShutterSpeed}` : m.shutterType)}</div>
+        </a>`).join('')}
       <a class="pick add" href="#/import?back=new">${icon('plus')}<div class="name">Add / custom camera</div></a>
     </div>
-    ${p ? `
-    <div class="section stack" id="config">
-      <div class="panel redline">
-        <div class="row">
-          <div class="grow">
-            <div class="label">${esc(p.brand || '')}</div>
-            <h2>${esc(p.name)}</h2>
-          </div>
-          <a class="linkbtn" href="#/import?from=${encodeURIComponent(p.id)}&back=new">Customize</a>
-        </div>
-        <dl class="spec">
-          <dt>Shutter</dt><dd>${esc(p.shutterNote || `${p.shutterType}, ${p.shutterOrientation}`)} · ${esc(p.shutterOrientation)} travel</dd>
-          <dt>Battery</dt><dd>${esc(p.batterySpec || '—')}</dd>
-          <dt>Quirks</dt><dd>${(p.quirks || []).length} known, ${sortQuirks(p.quirks).filter((q) => q.frequency === 'common').length} common</dd>
-        </dl>
-      </div>
-      ${p.availableFinishes.length > 1 ? `
-      <div class="field"><span class="label">Finish</span>
-        <div class="seg">${p.availableFinishes.map((f) => `<button data-finish="${f}" aria-pressed="${st.finish === f}">${f === 'black' ? 'Black' : 'Silver & black'}</button>`).join('')}</div>
-      </div>` : ''}
-      ${variants ? `
-      <label class="field"><span class="label">Finder / variant</span>
-        <select class="input" data-f="variant">
-          <option value="">Not noted</option>
-          ${variants.map((v) => `<option ${st.variant === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
-        </select>
-      </label>` : `
-      <label class="field"><span class="label">Variant note (optional)</span>
-        <input class="input" data-f="variant" value="${esc(st.variant)}" placeholder="e.g. late black, Chrome Limited">
-      </label>`}
-      <div class="grid2">
-        <label class="field"><span class="label">Asking price</span>
-          <input class="input num" data-f="asking" inputmode="decimal" value="${esc(st.asking)}" placeholder="0"></label>
-        <label class="field"><span class="label">Serial no.</span>
-          <input class="input num" data-f="serial" value="${esc(st.serial)}" autocapitalize="characters" placeholder="Optional"></label>
-      </div>
-      <label class="field"><span class="label">Where</span>
-        <input class="input" data-f="location" value="${esc(st.location)}" placeholder="Estate sale, shop, market…"></label>
-    </div>` : ''}
-  </main>
-  <div class="dock"><button class="btn primary block" data-act="start" ${p ? '' : 'disabled'}>Start inspection</button></div>`;
+  </main>`;
+}
 
-  $$('[data-model]', app).forEach((b) => b.addEventListener('click', () => {
-    st.modelId = b.dataset.model; st.variant = '';
-    const prof = store.getProfile(st.modelId);
-    st.finish = prof.availableFinishes[0];
-    setup();
-    requestAnimationFrame(() => $('#config')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+// ---------- New inspection, step 2: set up the chosen body ----------
+function setup(modelId) {
+  const p = store.getProfile(modelId);
+  if (!p) return go('/new');
+  if (!ui.setup || ui.setup.modelId !== modelId) {
+    ui.setup = { modelId, finish: p.availableFinishes[0], variant: '', serial: '', asking: '', location: '' };
+  }
+  const st = ui.setup;
+  const variants = p.variants && p.variants.length ? p.variants : null;
+  const quirkCount = (p.quirks || []).length;
+  const common = (p.quirks || []).filter((q) => q.frequency === 'common').length;
+
+  app.innerHTML = `
+  ${topbar({ back: '/new', kicker: 'Step 2 of 2', title: esc(p.name), right: `<a class="btn small" href="#/import?from=${encodeURIComponent(p.id)}&back=new">Customize</a>` })}
+  <main class="view stack">
+    <div class="hero">
+      <div class="hero-icon" id="hero">${iconFor(p, st.finish)}</div>
+      <div class="muted small" style="text-align:center">${esc(p.shutterNote || `${p.shutterType} shutter`)} · ${esc(p.shutterOrientation)} · ${quirkCount} known issues, ${common} common</div>
+    </div>
+    ${p.availableFinishes.length > 1 ? `
+    <div class="seg" role="group" aria-label="Finish">${p.availableFinishes.map((f) => `<button data-finish="${f}" aria-pressed="${st.finish === f}">${f === 'black' ? 'Black' : 'Silver & black'}</button>`).join('')}</div>` : ''}
+    ${variants ? `
+    <label class="field"><span class="label">Finder / variant</span>
+      <select class="input" data-f="variant">
+        <option value="">Not noted</option>
+        ${variants.map((v) => `<option ${st.variant === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+      </select>
+    </label>` : `
+    <label class="field"><span class="label">Variant note</span>
+      <input class="input" data-f="variant" value="${esc(st.variant)}" placeholder="Optional, e.g. late black paint"></label>`}
+    <div class="grid2">
+      <label class="field"><span class="label">Asking price</span>
+        <input class="input num" data-f="asking" inputmode="decimal" value="${esc(st.asking)}" placeholder="${esc(money(450))}"></label>
+      <label class="field"><span class="label">Serial no.</span>
+        <input class="input num" data-f="serial" value="${esc(st.serial)}" autocapitalize="characters" placeholder="Optional"></label>
+    </div>
+    <label class="field"><span class="label">Where</span>
+      <input class="input" data-f="location" value="${esc(st.location)}" placeholder="Estate sale, shop, market…"></label>
+  </main>
+  <div class="dock"><button class="btn primary block" data-act="start">Start inspection</button></div>`;
+
+  $$('[data-finish]', app).forEach((b) => b.addEventListener('click', () => {
+    st.finish = b.dataset.finish;
+    $('#hero', app).innerHTML = iconFor(p, st.finish);
+    $$('[data-finish]', app).forEach((x) => x.setAttribute('aria-pressed', x === b));
   }));
-  $$('[data-finish]', app).forEach((b) => b.addEventListener('click', () => { st.finish = b.dataset.finish; setup(); $('#config')?.scrollIntoView({ block: 'start' }); }));
   $$('[data-f]', app).forEach((el) => el.addEventListener('input', () => { st[el.dataset.f] = el.value; }));
   $('[data-act="start"]', app).addEventListener('click', async () => {
     const price = parseFloat(String(st.asking).replace(/[^\d.]/g, ''));
@@ -232,6 +231,13 @@ function setup() {
 }
 
 // ---------- Active inspection workspace ----------
+function tally(s) {
+  const v = Object.values(s.checklist || {});
+  const pass = v.filter((x) => x.status === 'pass').length;
+  const fail = v.filter((x) => x.status === 'fail').length;
+  return `<span class="t-pass">${pass}&nbsp;✓</span><span class="t-fail ${fail ? 'on' : ''}">${fail}&nbsp;✕</span>`;
+}
+
 function workspace(s, tab, opts = {}) {
   const p = store.getProfile(s.cameraModelId) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
   const tabs = [['shutter', 'Shutter', 'shutter'], ['checklist', 'Checklist', 'list'], ['tools', 'Tools', 'tools']];
@@ -243,7 +249,7 @@ function workspace(s, tab, opts = {}) {
     back: '/',
     kicker: opts.baseline ? 'Baseline calibration' : [s.variantNote, s.serialNumber && `No. ${s.serialNumber}`].filter(Boolean).join(' · ') || 'Inspection',
     title: esc(p.name),
-    right: opts.baseline ? '' : `<a class="btn small" href="#/s/${s.sessionId}/wrap">Finish</a>`,
+    right: opts.baseline ? '' : `<div class="tally num" id="tally" aria-label="Passed and failed checks">${tally(s)}</div><a class="btn small" href="#/s/${s.sessionId}/wrap">Finish</a>`,
   })}
   <main class="view" id="tabview"></main>
   ${opts.baseline ? '' : `
@@ -252,13 +258,19 @@ function workspace(s, tab, opts = {}) {
   </nav>`}`;
 
   const view = $('#tabview', app);
-  const ctx = { session: s, profile: p, save: () => store.saveSession(s), baseline: !!opts.baseline };
+  const ctx = {
+    session: s, profile: p, save: () => store.saveSession(s), baseline: !!opts.baseline,
+    open: opts.query ? opts.query.get('open') : null,
+    mode: opts.query ? opts.query.get('mode') : null,
+  };
   if (tab === 'shutter') cleanup = renderShutter(view, ctx);
   else if (tab === 'tools') cleanup = renderTools(view, ctx);
   else cleanup = renderChecklist(view, ctx, () => {
     const pr = checklistProgress(s, p);
     const n = $('.tabbar a[aria-current] .num', app);
     if (n) n.textContent = `${pr.done}/${pr.total}`;
+    const t = $('#tally', app);
+    if (t) t.innerHTML = tally(s);
   });
 }
 

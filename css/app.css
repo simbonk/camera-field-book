@@ -310,7 +310,7 @@ table.physics th { font-size: 10px; letter-spacing: .12em; text-transform: upper
 .tool-tile + .tool-tile { margin-top: 10px; }
 
 .fullscreen { position: fixed; inset: 0; z-index: 100; background: #fff; }
-.fullscreen .hint {
+.fullscreen .hint-old {
   position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 18px); text-align: center;
   color: #9a9a9a; font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
 }
@@ -369,3 +369,59 @@ table.tests td.bad { color: #ff5a68; }
 details.specs summary svg { width: 24px; height: 24px; stroke: var(--ink-2); fill: none; stroke-width: 2; flex: none; }
 .pick.add svg { width: 28px; height: 28px; stroke: var(--ink-2); fill: none; stroke-width: 1.5; }
 .btn[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+
+.meter-view { position: relative; height: 200px; border-radius: var(--radius); overflow: hidden; background: #000; border: 1px solid var(--line); }
+.meter-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.meter-view .spot { position: absolute; left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border: 1px solid rgba(255,255,255,.7); border-radius: 50%; pointer-events: none; }
+
+/* ---------- Review pass: setup hero, tally, tips, compact checklist ---------- */
+.hero { padding: 6px 0 2px; }
+.hero-icon { width: 100%; max-width: 360px; margin: 0 auto; aspect-ratio: 3 / 2; }
+.hero-icon svg { width: 100%; height: 100%; display: block; }
+.tally { display: flex; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--ink-2); white-space: nowrap; }
+.tally .t-fail.on { color: #ff5a68; }
+.tip { display: flex; align-items: center; gap: 6px; padding: 8px 4px 8px 14px; margin-bottom: 12px; border: 1px solid var(--line-2); border-left: 2px solid var(--red); border-radius: var(--radius); background: var(--panel); }
+.tip .iconbtn { width: 44px; height: 44px; }
+.check { padding: 12px 12px 10px; }
+.check .how { margin: 4px 0 8px; font-size: 15px; }
+.check .detail { font-size: 13.5px; margin-top: 2px; }
+.check .acts button { min-height: 44px; }
+.check.collapsed { padding: 0; }
+.check.collapsed > :not(.mini) { display: none; }
+.check .mini { display: none; }
+.check.collapsed .mini {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px;
+  background: none; border: 0; text-align: left; color: var(--ink-2); font-size: 15px;
+}
+.check.collapsed .mini .ok { color: var(--ink); font-weight: 700; }
+.check.collapsed .mini .ttl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.chip {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 18px;
+  border: 1px solid var(--line-2); color: var(--ink); text-decoration: none;
+  font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+}
+.chip:active { background: var(--panel-2); }
+.banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel); text-decoration: none; color: var(--ink); }
+.banner svg { width: 26px; height: 26px; stroke: var(--ink); fill: none; stroke-width: 1.5; flex: none; }
+.banner .go { margin-left: auto; color: var(--ink-2); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.pills { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.pills button {
+  flex: none; scroll-snap-align: start; min-height: 52px; padding: 6px 14px; text-align: left;
+  border-radius: var(--radius); border: 1px solid var(--line-2); background: var(--panel);
+}
+.pills button b { display: block; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pills button span { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.pills button[aria-pressed="true"] { background: var(--ink); color: #0a0a0a; border-color: var(--ink); }
+.pills button[aria-pressed="true"] span { color: #333; }
+.ev-big.compact .v { font-size: 52px; }
+.fullscreen .close-x {
+  position: absolute; top: calc(var(--safe-t) + 10px); right: 10px; width: 48px; height: 48px;
+  display: grid; place-items: center; border: 0; background: transparent; color: #b8b8b8; font-size: 26px; line-height: 1;
+}
+.fullscreen .hint-pill {
+  position: absolute; left: 50%; bottom: calc(var(--safe-b) + 24px); transform: translateX(-50%);
+  background: rgba(10,10,10,.92); color: #fff; padding: 12px 18px; border-radius: 22px; white-space: nowrap;
+  font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; transition: opacity .6s;
+}
+.check .mini svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; flex: none; }

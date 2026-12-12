@@ -30,6 +30,7 @@ Updates: the page is fetched network-first (with a 2.5 s fallback to the cached 
 | Shutter Lab A: mic + accelerometer fusion, 2.5 s rolling buffer, auto-trigger, SNR fallback, draggable cursors, ms / speed / stop error | Done |
 | Shutter Lab B: slow-mo clip analyser (3 gate zones, open frames, speed, capping flag, filmstrip) | Done (seek-based decode) |
 | Field tools: light table, EV reference + meter comparison, loupe with max zoom, contrast, invert, torch, freeze | Done |
+| Light meter: scene EV from a sample photo's EXIF (iPhone and Android) or live via manual exposure (Chrome on Android), suggested shutter/aperture for your film ISO, per-phone calibration offset | Done |
 | BYO-LLM importer: prompt copy, JSON paste, validation, SVG sanitising, live preview, override built-ins + reset | Done |
 | Wrap-up: outcome, price paid, notes | Done |
 | Backup / restore of all local data to a JSON file | Done (extra) |
@@ -41,7 +42,9 @@ index.html, manifest.webmanifest, sw.js   App shell, install manifest, offline c
 css/app.css                               Design system
 js/app.js                                 Router, Garage, Setup, Workspace, Wrap-up
 js/cameras.js                             12-model database and quirks
-js/icons.js                               Parametric camera icons + SVG sanitiser
+js/silhouettes.js                         Hand-drawn front-view icons for the 12 bodies
+js/icons.js                               SVG sanitiser for imported icons
+js/exif.js                                EXIF exposure reader for the light meter
 js/analysis.js                            Shutter signal analysis (pure functions)
 js/sensors.js, js/capture-worklet.js      Mic + accelerometer capture
 js/store.js, js/db.js                     IndexedDB persistence
@@ -58,6 +61,7 @@ Sessions, checklists, test results, baselines and custom profiles are stored in 
 - Microphone and accelerometer clocks are aligned from callback timestamps, which is accurate to a few milliseconds. The accelerometer is only used to gate which clicks count, so this does not affect the measured time.
 - Slow-mo decoding seeks frame by frame through a `<video>` element instead of WebCodecs, so it works on iOS Safari. Clips are capped at 2,400 frames (10 s at 240 fps); trim them first.
 - Some phones save high-fps clips as slowed-down 30 fps files. Choose "Slowed-down file" for those.
+- The light meter is a reflected, centre-weighted estimate (about ±1 stop until calibrated). Live mode needs manual exposure control, which only Chrome on Android exposes; iPhone Safari uses the photo mode.
 - Not yet tested on physical iOS and Android devices.
 
 ## Design

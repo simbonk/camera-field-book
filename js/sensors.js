@@ -73,6 +73,7 @@ export class SensorRig {
 
   _push(chunk) {
     const ring = this.ring;
+    if (!ring) return; // a late chunk after disarm
     let peak = 0;
     for (let i = 0; i < chunk.length; i++) {
       ring[this.write] = chunk[i];

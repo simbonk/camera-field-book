@@ -17,17 +17,34 @@ export function renderChecklist(root, ctx, onChange) {
   const main = quirks.filter((q) => q.frequency !== 'rare');
   const rare = quirks.filter((q) => q.frequency === 'rare');
   let showRare = false;
+  const expanded = new Set(); // passed items the user reopened
+  const base = `#/s/${s.sessionId}`;
+
+  // Turn tool references in the test text into one-tap shortcuts.
+  const chipsFor = (text) => {
+    const t = text || '';
+    const out = [];
+    if (/shutter lab|sensor fusion/i.test(t)) out.push(['Shutter Lab', `${base}/shutter`]);
+    if (/slow-?mo|240 ?fps/i.test(t)) out.push(['Slow-mo', `${base}/shutter?mode=slowmo`]);
+    if (/light table|white screen|bright plain wall|bright surface/i.test(t)) out.push(['Light Table', `${base}/tools?open=light`]);
+    if (/loupe/i.test(t)) out.push(['Loupe', `${base}/tools?open=loupe`]);
+    if (/\bEV\b|meter vs|compare the camera's meter/i.test(t)) out.push(['Light meter', `${base}/tools?open=meter`]);
+    return out.length ? `<div class="chips">${out.map(([l, h]) => `<a class="chip" href="${h}">${esc(l)} →</a>`).join('')}</div>` : '';
+  };
 
   const item = ({ id, title, how, detail, freq, sev, warn }) => {
     const st = s.checklist[id] || {};
+    const collapsed = st.status === 'pass' && !expanded.has(id);
     return `
-    <div class="check ${freq ? `freq-${freq}` : ''} ${warn ? 'warn-item' : ''}" data-id="${esc(id)}">
+    <div class="check ${freq ? `freq-${freq}` : ''} ${warn ? 'warn-item' : ''} ${collapsed ? 'collapsed' : ''}" data-id="${esc(id)}">
+      <button class="mini" data-act="expand"><span class="ok">✓</span><span class="ttl">${esc(title)}</span>${st.note ? icon('note') : ''}</button>
       <div class="head">
         <h3>${esc(title)}</h3>
         ${freq ? `<span class="freq ${freq}">${FREQ_LABEL[freq] || ''}${sev === 'high' ? ' · High' : ''}</span>` : ''}
       </div>
       ${detail ? `<div class="detail">${esc(detail)}</div>` : ''}
       ${how ? `<div class="how">${freq ? '<b>Test:</b> ' : ''}${esc(how)}</div>` : ''}
+      ${chipsFor(how)}
       <div class="acts">
         <button data-set="pass" ${st.status === 'pass' ? 'data-on="pass"' : ''} aria-pressed="${st.status === 'pass'}">${icon('check')} Pass</button>
         <button data-set="fail" ${st.status === 'fail' ? 'data-on="fail"' : ''} aria-pressed="${st.status === 'fail'}">${icon('x')} Fail</button>
@@ -40,7 +57,9 @@ export function renderChecklist(root, ctx, onChange) {
   const qItem = (q) => item({ id: q.id, title: q.title, how: q.howToTest, detail: q.detail, freq: q.frequency, sev: q.severity });
 
   const render = () => {
+    const tested = (s.shutterTests || []).length;
     root.innerHTML = `
+    <a class="banner" href="${base}/shutter">${icon('shutter')}<div><b>${tested ? `${tested} shutter test${tested > 1 ? 's' : ''} saved` : 'Run a shutter check'}</b><div class="muted small">${tested ? 'Add more speeds or try slow-mo' : 'Time 1s to 1/30s with the phone under the camera'}</div></div><span class="go">Open →</span></a>
     ${quirks.length ? `
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <span class="label ink">Known issues · ${esc(p.name)}</span>
@@ -64,6 +83,7 @@ export function renderChecklist(root, ctx, onChange) {
   const bind = (el) => {
     const id = el.dataset.id;
     const ta = $('textarea', el);
+    $('[data-act="expand"]', el).addEventListener('click', () => { expanded.add(id); el.classList.remove('collapsed'); });
     $$('[data-set]', el).forEach((b) => b.addEventListener('click', () => {
       const cur = s.checklist[id] || {};
       const kind = b.dataset.set;
@@ -80,6 +100,12 @@ export function renderChecklist(root, ctx, onChange) {
         if (on) x.dataset.on = x.dataset.set; else delete x.dataset.on;
       });
       if (cur.status === 'fail' && navigator.vibrate) navigator.vibrate(20);
+      if (cur.status === 'pass') {
+        expanded.delete(id);
+        const mini = $('.mini', el);
+        mini.innerHTML = `<span class="ok">✓</span><span class="ttl">${esc($('h3', el).textContent)}</span>${cur.note ? icon('note') : ''}`;
+        setTimeout(() => { if (s.checklist[id]?.status === 'pass') el.classList.add('collapsed'); }, 220);
+      }
       ctx.save();
       onChange && onChange();
     }));
