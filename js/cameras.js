@@ -1,5 +1,13 @@
 // Curated 12-model database. Quirks are listed most common first.
-import { cameraSVG } from './icons.js';
+import { cameraSVG, sanitizeSVG } from './icons.js';
+import { ICON_SET } from './camera-icons.js';
+
+// Supplied icons go through the same sanitizer as imported ones; the drawn set is a fallback.
+const iconOf = (id, key, finish) => {
+  const raw = ICON_SET[id] && ICON_SET[id][key];
+  if (raw) { const r = sanitizeSVG(raw); if (r.svg) return r.svg; }
+  return cameraSVG(id, finish);
+};
 
 const q = (id, frequency, severity, title, detail, howToTest) => ({ id, frequency, severity, title, detail, howToTest });
 
@@ -326,8 +334,8 @@ export const BUILT_INS = RAW.map((m) => ({
   builtIn: true,
   svg: {
     viewBox: '0 0 120 80',
-    ...(m.availableFinishes.includes('silver-black') ? { silverBlack: cameraSVG(m.id, 'silver-black') } : {}),
-    ...(m.availableFinishes.includes('black') ? { black: cameraSVG(m.id, 'black') } : {}),
+    ...(m.availableFinishes.includes('silver-black') ? { silverBlack: iconOf(m.id, 'silverBlack', 'silver-black') } : {}),
+    ...(m.availableFinishes.includes('black') ? { black: iconOf(m.id, 'black', 'black') } : {}),
   },
 }));
 
