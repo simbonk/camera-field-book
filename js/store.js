@@ -15,6 +15,8 @@ export async function load() {
 
 export const getProfiles = () => profiles;
 export const getProfile = (id) => profiles.find((p) => p.id === id) || null;
+// An inspection keeps working after its camera type is deleted: it falls back to a saved copy.
+export const profileFor = (s) => getProfile(s.cameraModelId) || s.profileSnapshot || null;
 export const getBuiltIn = (id) => BUILT_INS.find((b) => b.id === id) || null;
 
 export async function saveProfile(p) {
@@ -28,6 +30,19 @@ export async function deleteProfile(id) {
   await db.del('profiles', id);
   await load();
 }
+
+// Remove a camera type you added. Inspections of it keep their checklist (a copy of the
+// profile without its drawing is stored on each one).
+export async function deleteCustomProfile(id) {
+  const p = getProfile(id);
+  if (p) {
+    const snap = { ...p, svg: {} };
+    delete snap.custom; delete snap.overridden; delete snap.builtInId;
+    for (const s of sessions.filter((x) => x.cameraModelId === id)) { s.profileSnapshot = snap; await saveSession(s); }
+  }
+  await deleteProfile(id);
+}
+export const sessionsUsing = (id) => sessions.filter((s) => s.cameraModelId === id).length;
 
 export const getSessions = () => sessions;
 export const getSession = (id) => sessions.find((s) => s.sessionId === id) || null;

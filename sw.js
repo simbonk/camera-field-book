@@ -1,5 +1,5 @@
 // Offline-first service worker: precache the whole app shell, serve cache-first.
-const VERSION = 'fb-v23';
+const VERSION = 'fb-v24';
 const SHELL = [
   './',
   './index.html',

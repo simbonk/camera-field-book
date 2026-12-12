@@ -100,7 +100,7 @@ function garage() {
   const list = all.filter((s) => inFilter(s, f));
 
   const card = (s) => {
-    const p = store.getProfile(s.cameraModelId);
+    const p = store.profileFor(s);
     const prog = p ? checklistProgress(s, p) : null;
     const [st, stc] = STATUS[s.outcome] || STATUS.in_progress;
     const sub = [s.serialNumber && `No. ${esc(s.serialNumber)}`, fmtDate(s.createdAt)].filter(Boolean).join(' · ');
@@ -375,7 +375,7 @@ function tally(s) {
 }
 
 function workspace(s, tab, opts = {}) {
-  const p = store.getProfile(s.cameraModelId) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
+  const p = store.profileFor(s) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
   const tabs = [['overview', 'Overview', 'note'], ['checklist', 'Checklist', 'list'], ['tools', 'Tools', 'tools']];
   if (!tabs.some((t) => t[0] === tab)) tab = 'overview';
   const prog = checklistProgress(s, p);
@@ -511,7 +511,7 @@ function overview(view, s, p) {
 
 // ---------- Test screens: shutter and light meter, opened from the checklist or overview ----------
 function testScreen(s, kind, query) {
-  const p = store.getProfile(s.cameraModelId) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
+  const p = store.profileFor(s) || { name: s.cameraModelId, quirks: [], availableFinishes: ['black'], svg: {} };
   const back = query.get('back') === 'checklist' ? 'checklist' : query.get('back') === 'tools' ? 'tools' : 'overview';
   const id = TEST_IDS[kind];
   app.innerHTML = `

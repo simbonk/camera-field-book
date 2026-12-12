@@ -26,6 +26,7 @@ Schema:
   "availableFinishes": subset of ["silver-black", "black"],
   "batterySpec": "e.g. 1x PX625 (meter only)",
   "variants": ["optional finder or model variants"],
+  "drawingNotes": "One or two sentences on the real front view you are drawing",
   "svg": {
     "viewBox": "0 0 120 80",
     "silverBlack": "<svg viewBox='0 0 120 80'>...</svg>",
@@ -37,8 +38,15 @@ Schema:
   ]
 }
 
-SVG style (match the app's existing icon set exactly):
-- Front view of the body, viewBox exactly "0 0 120 80", flat filled shapes only (no gradients, filters, text, logos, images or external references), no <script>, no event attributes, no <foreignObject>.
+SVG drawing: likeness first, then house style.
+Before drawing, recall what the front of the real ${n} looks like: its overall silhouette and proportions (wide and flat, tall and boxy, rounded, etc.), what kind of camera it is (SLR, rangefinder, compact, instant, TLR, medium format), its real body colours, and where the lens, viewfinder window, flash, grip, buttons and dials sit. The icon must be recognisable as this camera at a glance. If the camera is NOT an SLR, do not draw a prism hump or a centred SLR mount: draw its real shape and put the lens where it really is. Write that short description in "drawingNotes" and then draw from it.
+
+Technical rules:
+- Front view, viewBox exactly "0 0 120 80", flat filled shapes only (no gradients, filters, text, logos, brand names, images or external references), no <script>, no event attributes, no <foreignObject>.
+- Fill most of the frame: keep the body roughly within x 8 to 112 and y 6 to 77 with the real proportions.
+- Colours: use the camera's real colours as flat fills (for example a white or pastel body, a black lens barrel). Outlines are 1 to 1.5 units in a darker shade of the part's fill, stroke-linejoin round.
+
+House style for an SLR or rangefinder (use only what fits this camera):
 - Outlines: stroke #101113 on black parts and #1a1b1d on silver parts, stroke-width 1 to 1.5, stroke-linejoin round.
 - Main body: a rounded rect around x 16 to 104, y 26 to 72 (taller bodies may reach y 77), leatherette fill #18191b.
 - Top plate: a band about 9 to 10 units tall at the top of the body; bottom plate about 5 units tall. Black finish fill #26282c / #27292d; silver-black finish fill #d8d5ce.
@@ -48,7 +56,7 @@ SVG style (match the app's existing icon set exactly):
 - Lens mount: three concentric circles near (60, 50): r about 18 fill #cfd2d6, r about 14.5 fill #858990, r about 12 fill #111214, plus a 1.1 radius index dot (#1a1b1d) at the top of the mount.
 - Self-timer or stop-down lever: a small circle at about (34, 46) with a short vertical line below it.
 - Accents: at most one or two small coloured marks, only where the real camera has them (for example a red grip stripe #d92b2b).
-Include one SVG string per finish listed in availableFinishes, using single quotes for attributes inside the SVG.
+Include one SVG string per finish listed in availableFinishes, using single quotes for attributes inside the SVG. If the camera only comes in one colour scheme that is neither black nor silver (for example white), list only "black" in availableFinishes and draw it in its real colours under "black".
 
 For quirks, research real-world repair and buyer issues for ${n} and sort them from most common to rarest using "frequency": "common" | "moderate" | "rare" and "severity": "high" | "medium" | "low". Each quirk must include a concrete, physical howToTest instruction a buyer can perform in 30 seconds without film. Give 4 to 8 quirks.`;
 }

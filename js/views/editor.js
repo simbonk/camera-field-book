@@ -97,6 +97,9 @@ export function renderEditor(app, { id, back }) {
       <p class="small muted" style="margin:-4px 0 0">The checklist puts common problems first; within each group it keeps your order.</p>
       <div class="stack" id="quirks">${p.quirks.map(quirkHTML).join('')}</div>
       <button class="btn block" data-act="add">${icon('plus')} Add quirk</button>
+      ${base.custom ? `<div class="section"><span class="label">Remove</span></div>
+      <p class="small muted" style="margin:-4px 0 0">Takes ${esc(base.name)} off the camera list. ${(() => { const n = store.sessionsUsing(base.id); return n ? `${n > 1 ? `Your ${n} inspections of it keep their` : 'Your inspection of it keeps its'} checklist, without the drawing.` : ''; })()}</p>
+      <button class="btn block danger-soft" data-act="remove">${icon('trash')} Delete this camera type</button>` : ''}
 
       <div class="section" style="text-align:center">
         <a class="linkbtn" href="#/import?from=${encodeURIComponent(p.id)}&back=new">Advanced: edit as JSON or re-import from an AI</a>
@@ -151,6 +154,13 @@ export function renderEditor(app, { id, back }) {
       await store.deleteProfile(base.id);
       toast('Reset to default');
       location.hash = backHref.slice(1);
+    });
+    $('[data-act="remove"]', app)?.addEventListener('click', async () => {
+      if (!confirm(`Delete the ${base.name} camera type? It won't be selectable any more. This can't be undone, but you can import it again.`)) return;
+      dirty = false;
+      await store.deleteCustomProfile(base.id);
+      toast('Camera type deleted');
+      location.hash = '#/new';
     });
     $('[data-act="save"]', app).addEventListener('click', save);
   };
