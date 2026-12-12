@@ -27,7 +27,7 @@ Updates: the page is fetched network-first (with a 2.5 s fallback to the cached 
 | Baseline calibration of a purchased body (1s–1/30s + 1/60s), shown as a ghost trace in later tests of the same model | Done |
 | New inspection: 12 built-in models, finish, finder/variant, asking price, serial, location | Done |
 | Field checklist: model quirks sorted by frequency (common expanded, moderate amber, rare collapsed) + universal checklist; pass / fail / note | Done |
-| Shutter Lab A: mic + accelerometer fusion, 2.5 s rolling buffer, auto-trigger, SNR fallback, draggable cursors, ms / speed / stop error | Done |
+| Shutter Lab A: microphone only, step-by-step (quiet, set speed, cock, ready), one firing per run with auto-stop and a Stop button, draggable cursors, ms / speed / stop error | Done |
 | Shutter Lab B: slow-mo clip analyser (3 gate zones, open frames, speed, capping flag, filmstrip) | Done (seek-based decode) |
 | Field tools: light table, EV reference + meter comparison, loupe with max zoom, contrast, invert, torch, freeze | Done |
 | Light meter: scene EV from a sample photo's EXIF (iPhone and Android) or live via manual exposure (Chrome on Android), suggested shutter/aperture for your film ISO, per-phone calibration offset | Done |
@@ -47,19 +47,19 @@ js/silhouettes.js                         Hand-drawn front-view icons for the 12
 js/icons.js                               SVG sanitiser for imported icons
 js/exif.js                                EXIF exposure reader for the light meter
 js/analysis.js                            Shutter signal analysis (pure functions)
-js/sensors.js, js/capture-worklet.js      Mic + accelerometer capture
+js/sensors.js, js/capture-worklet.js      Microphone capture
 js/store.js, js/db.js                     IndexedDB persistence
 js/views/*.js                             Checklist, Shutter Lab, Slow-mo, Tools, Importer, Editor
 ```
 
 ## Privacy and storage
 
-Sessions, checklists, test results, baselines and custom profiles are stored in IndexedDB on the device. Raw audio, accelerometer arrays and video clips stay in memory only. Audio is reduced to an envelope right after analysis, and video object URLs are revoked when the analysis finishes.
+Sessions, checklists, test results, baselines and custom profiles are stored in IndexedDB on the device. Raw audio and video clips stay in memory only. Audio is reduced to an envelope right after analysis, and video object URLs are revoked when the analysis finishes.
 
 ## Known limits
 
 - The live test times the gap between the two shutter clicks. That is reliable from 1s to about 1/30s. 1/60s is a reference against your own baseline, not a verdict.
-- Microphone and accelerometer clocks are aligned from callback timestamps, which is accurate to a few milliseconds. The accelerometer is only used to gate which clicks count, so this does not affect the measured time.
+- The shutter test is microphone only. It needs a quiet room; a loud noise in the first second after arming is ignored, and the run stops after one firing so winding on is never counted.
 - Slow-mo decoding seeks frame by frame through a `<video>` element instead of WebCodecs, so it works on iOS Safari. Clips are capped at 2,400 frames (10 s at 240 fps); trim them first.
 - Some phones save high-fps clips as slowed-down 30 fps files. Choose "Slowed-down file" for those.
 - The light meter is a reflected, centre-weighted estimate (about ±1 stop until calibrated). Live mode needs manual exposure control, which only Chrome on Android exposes; iPhone Safari uses the photo mode.

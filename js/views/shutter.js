@@ -20,7 +20,7 @@ export function renderShutter(root, ctx) {
       ${ctx.baseline ? `
         <div class="panel redline small muted">Fire this known-good camera at each speed. Each saved result becomes the ghost trace for this model in future inspections.</div>` : `
       <div class="seg" role="group" aria-label="Test method">
-        <button data-mode="live" aria-pressed="${state.mode === 'live'}">${'Live · mic + motion'}</button>
+        <button data-mode="live" aria-pressed="${state.mode === 'live'}">Microphone</button>
         <button data-mode="slowmo" aria-pressed="${state.mode === 'slowmo'}">Slow-mo video</button>
       </div>`}
       <div id="mode" style="margin-top:14px"></div>
@@ -60,17 +60,18 @@ export function renderShutter(root, ctx) {
   return () => { if (inner) inner(); };
 }
 
-// ---------------- Mode A: live dual-sensor test ----------------
+// ---------------- Mode A: microphone test, one firing per run ----------------
 function renderLive(root, ctx, onSaved) {
   const { session: s } = ctx;
   const rig = new SensorRig();
   let phase = 'idle'; // idle | arming | listening | result
+  let timers = [];
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
   let result = null;
   let ghost = null;
   let showGhost = true;
   let manual = false;
   let view = null;
-  let autoRearm = true;
   let errorMsg = '';
   let alive = true;
 
@@ -94,7 +95,8 @@ function renderLive(root, ctx, onSaved) {
     $$('[data-speed]', root).forEach((b) => b.addEventListener('click', () => {
       state.speed = b.dataset.speed;
       $$('[data-speed]', root).forEach((x) => x.setAttribute('aria-pressed', x === b));
-      if (phase === 'result') { phase = rig.armed ? 'listening' : 'idle'; result = null; }
+      if (phase === 'listening') stopListening();
+      if (phase === 'result') { phase = 'idle'; result = null; }
       stage();
     }));
     stage();
@@ -104,18 +106,21 @@ function renderLive(root, ctx, onSaved) {
     const el = $('#stage', root);
     if (!el) return;
     if (phase === 'idle' || phase === 'arming') {
+      const ref = speeds.find((x) => x.label === state.speed)?.reference;
       el.innerHTML = `
         <div class="panel">
-          <span class="label">Setup</span>
+          <span class="label">Before you start</span>
           <ol class="steps" style="margin-top:12px">
-            <li>Lay the phone flat on a table, screen down on a soft cloth.</li>
-            <li>Rest the camera body on top of the phone.</li>
-            <li>Tap <b>Arm sensors</b>, then fire the shutter. The app captures automatically.</li>
+            <li><b>Find a quiet spot.</b> No talking, music or traffic. The app listens for the shutter's two clicks.</li>
+            <li><b>Set the camera to ${esc(state.speed)}.</b></li>
+            <li><b>Wind the advance lever now</b> so the shutter is cocked. Don't fire yet.</li>
+            <li><b>Hold the phone's bottom edge</b> (the microphone) a few centimetres from the camera. Don't rest the camera on the phone.</li>
           </ol>
-          ${speeds.find((x) => x.label === state.speed)?.reference ? '<div class="notice">1/60s is close to the limit of sound timing. Use it as a reference against your baseline, not as a verdict.</div>' : ''}
+          ${ref ? '<div class="notice">1/60s is close to the limit of sound timing. Use it as a reference against your baseline, not as a verdict.</div>' : ''}
         </div>
         ${errorMsg ? `<div class="notice red">${esc(errorMsg)}</div>` : ''}
-        <button class="btn primary block" data-act="arm" ${phase === 'arming' ? 'disabled' : ''}>${icon('mic')} ${phase === 'arming' ? 'Arming…' : 'Arm sensors'}</button>
+        <button class="btn primary block" data-act="arm" ${phase === 'arming' ? 'disabled' : ''}>${icon('mic')} ${phase === 'arming' ? 'Starting microphone…' : `Ready · listen for ${esc(state.speed)}`}</button>
+        <p class="muted small" style="text-align:center;margin:0">It records one firing, then stops by itself.</p>
         <div style="text-align:center"><button class="linkbtn" data-act="practice">Practice with a simulated shutter</button></div>`;
       $('[data-act="arm"]', el).addEventListener('click', arm);
       $('[data-act="practice"]', el).addEventListener('click', practice);
@@ -123,24 +128,29 @@ function renderLive(root, ctx, onSaved) {
     }
     if (phase === 'listening') {
       el.innerHTML = `
-        <div class="panel stack">
-          <div class="status-big live pulse">● Listening · ${esc(state.speed)}</div>
+        <div class="panel stack" style="text-align:center">
+          <div class="status-big" id="lst">Hold still · getting ready</div>
           <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
-          <div class="row" style="justify-content:space-between">
-            <span class="badge ${rig.motionOk ? 'ok' : 'warn'}">${rig.motionOk ? 'Motion on' : 'Motion off'}</span>
-            <span class="muted small">Fire the shutter now</span>
-          </div>
+          <div class="muted small" id="lst-sub">Stay quiet for a second.</div>
         </div>
-        <div class="grid2">
-          <button class="btn" data-act="capture">Capture now</button>
-          <button class="btn" data-act="disarm">Stop</button>
-        </div>`;
-      $('[data-act="capture"]', el).addEventListener('click', () => { const snap = rig.captureNow(); if (snap) onSnapshot(snap); });
-      $('[data-act="disarm"]', el).addEventListener('click', () => { rig.disarm(); phase = 'idle'; stage(); });
+        <button class="btn block" data-act="stop">${icon('x')} Stop</button>`;
+      $('[data-act="stop"]', el).addEventListener('click', () => { stopListening(); errorMsg = ''; stage(); });
       rig.onLevel = (pk) => {
         const lvl = $('#lvl');
         if (lvl) lvl.style.width = `${Math.min(100, Math.sqrt(pk) * 140)}%`;
       };
+      // the rig ignores the first second (it needs that much buffer), so only say "fire" after it
+      timers.push(setTimeout(() => {
+        const st = $('#lst'); const sub = $('#lst-sub');
+        if (st) { st.textContent = `● Fire the shutter now · ${state.speed}`; st.classList.add('live', 'pulse'); }
+        if (sub) sub.textContent = 'Listening for one firing.';
+      }, 1100));
+      timers.push(setTimeout(() => {
+        if (phase !== 'listening') return;
+        stopListening();
+        errorMsg = "Didn't hear a firing within 30 seconds, so the microphone was turned off. Cock the shutter and try again.";
+        stage();
+      }, 30000));
       listen();
       return;
     }
@@ -163,7 +173,6 @@ function renderLive(root, ctx, onSaved) {
         <div class="row wrap" style="gap:6px">
           <span class="badge ${result.confidence === 'high' ? 'ok' : result.confidence === 'medium' ? 'warn' : 'bad'}">${manual ? 'Manual' : `${result.confidence} confidence`}</span>
           <span class="badge">SNR ${result.snrDb > 60 ? '>60' : result.snrDb.toFixed(0)} dB</span>
-          ${result.gated ? '<span class="badge ok">Vibration matched</span>' : ''}
           ${result.practice ? '<span class="badge warn">Simulated</span>' : ''}
         </div>
         ${result.notes.map((n) => `<div class="notice">${esc(n)}</div>`).join('')}
@@ -171,7 +180,7 @@ function renderLive(root, ctx, onSaved) {
           <button class="btn" data-act="retake">Retake</button>
           <button class="btn primary" data-act="save" ${result.practice ? 'disabled' : ''}>Save ${esc(state.speed)}</button>
         </div>`;
-      $('[data-act="retake"]', el).addEventListener('click', () => { result = null; phase = rig.armed ? 'listening' : 'idle'; stage(); });
+      $('[data-act="retake"]', el).addEventListener('click', () => { result = null; phase = 'idle'; stage(); });
       $('[data-act="save"]', el).addEventListener('click', save);
       $('[data-act="ghost"]', el)?.addEventListener('click', () => { showGhost = !showGhost; stage(); });
       setupScope();
@@ -186,6 +195,7 @@ function renderLive(root, ctx, onSaved) {
       stage();
       await p;
       if (!alive) { rig.disarm(); return; }
+      if (phase !== 'arming') { rig.disarm(); return; } // stopped while starting
       phase = 'listening';
     } catch (e) {
       rig.disarm();
@@ -197,12 +207,23 @@ function renderLive(root, ctx, onSaved) {
     stage();
   }
 
+  function stopListening() {
+    clearTimers();
+    rig.onLevel = null;
+    rig.disarm();
+    if (phase === 'listening' || phase === 'arming') phase = 'idle';
+  }
+
   async function listen() {
     const snap = await rig.listen(expectedS(), () => {
-      const st = $('.status-big');
-      if (st) { st.textContent = 'Captured · analysing'; st.classList.remove('pulse'); }
+      const st = $('#lst'); const sub = $('#lst-sub');
+      if (st) { st.textContent = 'Heard it · analysing'; st.classList.remove('pulse'); }
+      if (sub) sub.textContent = '';
     });
     if (!snap || !alive || phase !== 'listening') return;
+    clearTimers();
+    rig.onLevel = null;
+    rig.disarm(); // one firing per run: the mic is off before the next wind-on
     onSnapshot(snap);
   }
 
@@ -210,7 +231,6 @@ function renderLive(root, ctx, onSaved) {
     const res = analyseCapture({ ...snap, expectedS: expectedS() });
     snap.samples = null; // drop raw audio: only the envelope is kept for display
     res.practice = practice;
-    if (!snap.motionAvailable && !practice) res.notes = res.notes.filter((n) => !n.startsWith('No vibration'));
     result = res;
     manual = false;
     phase = 'result';
@@ -221,7 +241,7 @@ function renderLive(root, ctx, onSaved) {
 
   function practice() {
     const c = synthCapture(expectedS(), { noise: 0.008 });
-    onSnapshot({ ...c, motionAvailable: true }, true);
+    onSnapshot({ ...c, motion: [] }, true);
   }
 
   async function save() {
@@ -254,7 +274,7 @@ function renderLive(root, ctx, onSaved) {
     const next = speeds.slice(idx + 1).find((x) => !doneFor(x.label));
     if (next) state.speed = next.label;
     result = null;
-    phase = rig.armed && autoRearm ? 'listening' : 'idle';
+    phase = 'idle';
     render();
   }
 
@@ -378,5 +398,5 @@ function renderLive(root, ctx, onSaved) {
   }
 
   render();
-  return () => { alive = false; rig.disarm(); };
+  return () => { alive = false; clearTimers(); rig.disarm(); };
 }

@@ -131,10 +131,6 @@ export function analyseCapture({ samples, sampleRate, motion = [], expectedS }) 
     const hi = (mw.end + 0.25) * 1000 + expectedS * 1000;
     const inside = onsets.filter((o) => o.i * binMs >= lo && o.i * binMs <= hi);
     if (inside.length) { onsets = inside; gated = true; }
-  } else if (motion.length) {
-    notes.push('No vibration spike detected. Is the camera resting on the phone?');
-  } else {
-    notes.push('No accelerometer data. Using audio only.');
   }
 
   const expMs = expectedS * 1000;

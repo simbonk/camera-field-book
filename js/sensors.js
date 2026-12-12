@@ -1,4 +1,4 @@
-// Microphone + accelerometer capture into a 2.5 s rolling buffer.
+// Microphone capture into a 2.5 s rolling buffer.
 // Raw buffers live only in memory and are dropped as soon as a result exists.
 
 const BUFFER_S = 2.5;
@@ -12,12 +12,9 @@ export class SensorRig {
     this.write = 0;
     this.filled = 0;
     this.lastChunkAt = 0;
-    this.motion = [];
-    this.motionOk = false;
     this.listening = null;
     this.floor = 0.005;
     this.onLevel = null;
-    this._onMotion = this._onMotion.bind(this);
   }
 
   // Must be called directly from a user tap (iOS permission gating).
@@ -27,18 +24,12 @@ export class SensorRig {
     try { this.ctx = new AC({ sampleRate: 48000 }); } catch { this.ctx = new AC(); }
     const resumeP = this.ctx.resume();
 
-    let motionP = Promise.resolve('granted');
-    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-      motionP = DeviceMotionEvent.requestPermission().catch(() => 'denied');
-    }
     const micP = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
     });
 
-    const [motionState, stream] = await Promise.all([motionP, micP, resumeP]).then(([m, s]) => [m, s]);
+    const [stream] = await Promise.all([micP, resumeP]);
     this.stream = stream;
-    this.motionOk = motionState === 'granted' && 'DeviceMotionEvent' in window;
-    if (this.motionOk) window.addEventListener('devicemotion', this._onMotion);
 
     const sr = this.ctx.sampleRate;
     this.ring = new Float32Array(Math.round(sr * BUFFER_S));
@@ -59,16 +50,7 @@ export class SensorRig {
       src.connect(this.node);
       this.node.connect(this.ctx.destination);
     }
-    return { sampleRate: sr, motion: this.motionOk };
-  }
-
-  _onMotion(e) {
-    const a = e.acceleration && e.acceleration.x != null ? e.acceleration : e.accelerationIncludingGravity;
-    if (!a || a.x == null) return;
-    const g = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-    this.motion.push({ at: performance.now(), g });
-    const cutoff = performance.now() - BUFFER_S * 1000 - 500;
-    while (this.motion.length && this.motion[0].at < cutoff) this.motion.shift();
+    return { sampleRate: sr };
   }
 
   _push(chunk) {
@@ -127,23 +109,15 @@ export class SensorRig {
     const out = new Float32Array(n);
     out.set(ring.subarray(this.write));
     out.set(ring.subarray(0, this.write), n - this.write);
-    const sr = this.ctx.sampleRate;
-    const endAt = this.lastChunkAt;
-    const startAt = endAt - (n / sr) * 1000;
-    const motion = this.motion
-      .filter((m) => m.at >= startAt && m.at <= endAt)
-      .map((m) => ({ t: (m.at - startAt) / 1000, g: m.g }));
-    return { samples: out, sampleRate: sr, motion, motionAvailable: this.motionOk };
+    return { samples: out, sampleRate: this.ctx.sampleRate, motion: [] };
   }
 
   disarm() {
     this.cancel();
-    window.removeEventListener('devicemotion', this._onMotion);
     if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
     if (this.node) { try { this.node.disconnect(); } catch {} }
     if (this.ctx) this.ctx.close().catch(() => {});
     this.ctx = this.stream = this.node = this.ring = null;
-    this.motion = [];
   }
 
   get armed() { return !!this.ctx; }

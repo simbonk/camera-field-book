@@ -59,7 +59,7 @@ export function renderChecklist(root, ctx, onChange) {
   const render = () => {
     const tested = (s.shutterTests || []).length;
     root.innerHTML = `
-    <a class="banner" href="${base}/shutter">${icon('shutter')}<div><b>${tested ? `${tested} shutter test${tested > 1 ? 's' : ''} saved` : 'Run a shutter check'}</b><div class="muted small">${tested ? 'Add more speeds or try slow-mo' : 'Time 1s to 1/30s with the phone under the camera'}</div></div><span class="go">Open →</span></a>
+    <a class="banner" href="${base}/shutter">${icon('shutter')}<div><b>${tested ? `${tested} shutter test${tested > 1 ? 's' : ''} saved` : 'Run a shutter check'}</b><div class="muted small">${tested ? 'Add more speeds or try slow-mo' : 'Time 1s to 1/30s by sound, in a quiet room'}</div></div><span class="go">Open →</span></a>
     ${quirks.length ? `
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <span class="label ink">Known issues · ${esc(p.name)}</span>
