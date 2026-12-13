@@ -93,12 +93,23 @@ export function motionWindow(motion) {
  * Analyse a captured buffer.
  * @returns {{env, binMs, startMs, endMs, measuredMs, snrDb, confidence, onsets, motion, notes}}
  */
-export function analyseCapture({ samples, sampleRate, motion = [], expectedS }) {
+export function analyseCapture({ samples, sampleRate, motion = [], expectedS, triggerMs = null, baseline = null, emptyMs = 0 }) {
   const binMs = 1;
-  const env = envelope(samples, sampleRate, binMs);
+  // Shutter clicks are sharp and high-pitched; handling thumps, wind and room rumble are low.
+  // A first-difference filter keeps the clicks and turns those down before anything is measured.
+  const hp = new Float32Array(samples.length);
+  for (let i = 1; i < samples.length; i++) hp[i] = samples[i] - samples[i - 1];
+  const env = envelope(hp, sampleRate, binMs);
   const n = env.length;
-  const floor = Math.max(1e-5, percentile(env, 0.3));
-  const peak = percentile(env, 1);
+  const expMs = expectedS * 1000;
+  // Only look where the shutter can be: around the moment the app heard it, and never in the
+  // part of the buffer that hadn't been recorded yet.
+  const winLo = Math.max(Math.ceil(emptyMs / binMs) + 10, triggerMs != null ? Math.floor((triggerMs - expMs * 1.5 - 150) / binMs) : 0);
+  const winHi = triggerMs != null ? Math.min(n, Math.ceil((triggerMs + expMs * 1.5 + 250) / binMs)) : n;
+  const recorded = env.subarray(Math.ceil(emptyMs / binMs));
+  // The quiet room measured before GO is the noise floor when there is one.
+  const floor = Math.max(1e-5, baseline != null ? Math.min(baseline, percentile(recorded, 0.6)) : percentile(recorded, 0.3));
+  const peak = percentile(env.subarray(Math.max(0, winLo), winHi), 1);
   const snrDb = 20 * Math.log10(peak / floor);
 
   // Onset novelty: rise above the recent mean.
@@ -111,12 +122,12 @@ export function analyseCapture({ samples, sampleRate, motion = [], expectedS }) 
   }
   const novPeak = percentile(nov, 1) || 1;
   const th = Math.max(floor * 3, novPeak * 0.12);
-  const minGap = 5;
+  const onsetGap = 5;
   let onsets = [];
-  for (let i = look + 1; i < n - 1; i++) {
+  for (let i = Math.max(look + 1, winLo); i < Math.min(n - 1, winHi); i++) {
     if (nov[i] >= th && nov[i] >= nov[i - 1] && nov[i] >= nov[i + 1]) {
       const last = onsets[onsets.length - 1];
-      if (last && i - last.i < minGap) {
+      if (last && i - last.i < onsetGap) {
         if (nov[i] > last.s) { last.i = i; last.s = nov[i]; }
       } else onsets.push({ i, s: nov[i] });
     }
@@ -133,24 +144,33 @@ export function analyseCapture({ samples, sampleRate, motion = [], expectedS }) 
     if (inside.length) { onsets = inside; gated = true; }
   }
 
-  const expMs = expectedS * 1000;
   let startMs = null;
   let endMs = null;
-  if (onsets.length) {
-    const maxS = Math.max(...onsets.map((o) => o.s));
-    const first = onsets.find((o) => o.s >= maxS * 0.3) || onsets[0];
-    startMs = first.i * binMs;
-    const lo = startMs + Math.max(4, expMs * 0.35);
-    const hi = startMs + expMs * 2.8 + 30;
-    const cands = onsets.filter((o) => o.i * binMs >= lo && o.i * binMs <= hi);
-    if (cands.length) {
-      const cMax = Math.max(...cands.map((c) => c.s));
-      const pick = cands.find((c) => c.s >= cMax * 0.5);
-      endMs = pick.i * binMs;
-    } else {
-      const after = onsets.filter((o) => o.i * binMs > startMs + 3);
-      if (after.length) endMs = after.reduce((a, b) => (b.s > a.s ? b : a)).i * binMs;
+  // Pick the pair of clicks that are both strong and a plausible exposure apart. Scoring by both
+  // strengths together stops a loud click from being paired with noise.
+  const minGap = Math.max(4, expMs * 0.35);
+  const maxGap = expMs * 2.8 + 30;
+  let best = null;
+  const pairs = [];
+  for (let a = 0; a < onsets.length; a++) {
+    for (let b = a + 1; b < onsets.length; b++) {
+      const gap = (onsets[b].i - onsets[a].i) * binMs;
+      if (gap < minGap) continue;
+      if (gap > maxGap) break;
+      const score = Math.sqrt(onsets[a].s * onsets[b].s) / (1 + 0.6 * Math.abs(Math.log2(gap / expMs)));
+      pairs.push({ a: onsets[a], b: onsets[b], score });
     }
+  }
+  // Among the strong pairs, the earliest wins: the second curtain is often followed by a
+  // bounce, which would otherwise pair with it and pass for the exposure.
+  if (pairs.length) {
+    const top = Math.max(...pairs.map((p) => p.score));
+    best = pairs.filter((p) => p.score >= top * 0.5).sort((p, q) => p.a.i - q.a.i || p.b.i - q.b.i)[0];
+  }
+  if (best) { startMs = best.a.i * binMs; endMs = best.b.i * binMs; }
+  else if (onsets.length) {
+    const maxS = Math.max(...onsets.map((o) => o.s));
+    startMs = (onsets.find((o) => o.s >= maxS * 0.3) || onsets[0]).i * binMs;
   }
 
   // Refine the two chosen onsets to sample precision (~0.02 ms at 48 kHz).
@@ -158,8 +178,8 @@ export function analyseCapture({ samples, sampleRate, motion = [], expectedS }) 
     const a = Math.max(0, Math.floor(((ms - 4) * sampleRate) / 1000));
     const b = Math.min(samples.length, Math.floor(((ms + 4) * sampleRate) / 1000));
     let pk = 0;
-    for (let i = a; i < b; i++) { const v = Math.abs(samples[i]); if (v > pk) pk = v; }
-    for (let i = a; i < b; i++) if (Math.abs(samples[i]) >= pk * 0.35) return (i * 1000) / sampleRate;
+    for (let i = a; i < b; i++) { const v = Math.abs(hp[i]); if (v > pk) pk = v; }
+    for (let i = a; i < b; i++) if (Math.abs(hp[i]) >= pk * 0.35) return (i * 1000) / sampleRate;
     return ms;
   };
   if (startMs != null) startMs = refine(startMs);
@@ -174,7 +194,7 @@ export function analyseCapture({ samples, sampleRate, motion = [], expectedS }) 
   if (startMs == null || endMs == null) notes.push('Could not find two shutter clicks. Drag the cursors onto them.');
 
   // Fallback cursor positions so the user always has something to drag.
-  if (startMs == null) startMs = Math.round(n * 0.3);
+  if (startMs == null) startMs = triggerMs != null ? Math.max(0, Math.round(triggerMs - 30)) : Math.round(n * 0.3);
   if (endMs == null) endMs = Math.min(n - 1, Math.round(startMs + expMs));
 
   return {
@@ -201,26 +221,26 @@ export function signature(env, startMs, spanMs = 1400, binMs = 1, outBins = 350)
 }
 
 // Synthetic shutter for the practice mode and for tests.
-export function synthCapture(expectedS, { sampleRate = 48000, errStops = (Math.random() - 0.5) * 0.6, noise = 0.01 } = {}) {
-  const len = Math.round(sampleRate * 2.5);
+export function synthCapture(expectedS, { sampleRate = 48000, errStops = (Math.random() - 0.5) * 0.6, noise = 0.01, t0 = 2.0, firstAmp = 0.7, secondAmp = 0.55, bump = null } = {}) {
+  const len = Math.round(sampleRate * 5);
   const samples = new Float32Array(len);
   for (let i = 0; i < len; i++) samples[i] = (Math.random() * 2 - 1) * noise;
   const actual = expectedS * Math.pow(2, errStops);
-  const t0 = 0.5;
-  const click = (t, amp, decay) => {
+  const click = (t, amp, decay, freq = 0.9) => {
     const o = Math.round(t * sampleRate);
     for (let i = 0; i < sampleRate * 0.04 && o + i < len; i++) {
-      samples[o + i] += amp * Math.exp(-i / (sampleRate * decay)) * Math.sin(i * 0.9) * (0.6 + Math.random() * 0.4);
+      samples[o + i] += amp * Math.exp(-i / (sampleRate * decay)) * Math.sin(i * freq) * (freq > 0.5 ? 0.6 + Math.random() * 0.4 : 1);
     }
   };
-  click(t0, 0.7, 0.004);
-  click(t0 + actual, 0.55, 0.004);
+  if (bump) click(bump.t, bump.amp, 0.01, 0.02); // a low thud from handling
+  click(t0, firstAmp, 0.004);
+  click(t0 + actual, secondAmp, 0.004);
   click(t0 + actual + 0.035, 0.35, 0.006);
   const motion = [];
-  for (let t = 0; t < 2.5; t += 1 / 60) {
+  for (let t = 0; t < 5; t += 1 / 60) {
     let g = 9.81 + (Math.random() - 0.5) * 0.02;
     if (Math.abs(t - t0) < 0.04 || Math.abs(t - (t0 + actual)) < 0.04) g += 0.8;
     motion.push({ t, g });
   }
-  return { samples, sampleRate, motion, actualS: actual };
+  return { samples, sampleRate, motion, actualS: actual, t0 };
 }

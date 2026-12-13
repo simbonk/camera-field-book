@@ -812,3 +812,7 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 
 /* Owned cameras: a failed test shows as done, in grey */
 .tdot.done i { background: var(--ink-3); border-color: var(--ink-3); }
+
+/* Mic test countdown */
+.mic-run .count { font-size: 64px; line-height: 1; font-weight: 300; letter-spacing: .02em; min-height: 64px; color: var(--ink); }
+.mic-run .status-big.live { color: var(--red); }

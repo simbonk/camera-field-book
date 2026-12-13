@@ -68,6 +68,7 @@ function renderLive(root, ctx, onSaved) {
   let view = null;
   let errorMsg = '';
   let alive = true;
+  let runId = 0;
 
   const speeds = LIVE_SPEEDS;
   const expectedS = () => speeds.find((x) => x.label === state.speed)?.s || 1 / 15;
@@ -102,18 +103,20 @@ function renderLive(root, ctx, onSaved) {
     if (phase === 'idle' || phase === 'arming') {
       const ref = speeds.find((x) => x.label === state.speed)?.reference;
       el.innerHTML = `
-        ${howto('mic', 'Before you start', `Quiet spot · set ${esc(state.speed)} · wind · mic close`, `
+        ${howto('mic', 'Before you start', `Quiet spot · set ${esc(state.speed)} · wind · fire on GO`, `
           <ol class="steps" style="margin-top:12px">
             <li><b>Find a quiet spot.</b> No talking, music or traffic. The app listens for the shutter's two clicks.</li>
             <li><b>Set the camera to ${esc(state.speed)}.</b></li>
             <li><b>Wind the advance lever now</b> so the shutter is cocked. Don't fire yet.</li>
             <li><b>Hold the phone's bottom edge</b> (the microphone) a few centimetres from the camera. Don't rest the camera on the phone.</li>
+            <li><b>Tap Ready.</b> Stay quiet for a second while it measures the room, then it counts 3, 2, 1.</li>
+            <li><b>Fire on GO</b> and keep still until it says done. It records a second of quiet after the shutter so it doesn't miss the second click.</li>
           </ol>
           `)}
           ${ref ? '<div class="notice">1/60s is close to the limit of sound timing. Treat it as a rough check, not a verdict.</div>' : ''}
         ${errorMsg ? `<div class="notice red">${esc(errorMsg)}</div>` : ''}
         <button class="btn primary block" data-act="arm" ${phase === 'arming' ? 'disabled' : ''}>${icon('mic')} ${phase === 'arming' ? 'Starting microphone…' : `Ready · listen for ${esc(state.speed)}`}</button>
-        <p class="muted small" style="text-align:center;margin:0">It records one firing, then stops by itself.</p>
+        <p class="muted small" style="text-align:center;margin:0">After a second of quiet it counts 3, 2, 1. Fire on GO and keep still until it's done.</p>
         <div style="text-align:center"><button class="linkbtn" data-act="practice">Practice with a simulated shutter</button></div>`;
       $('[data-act="arm"]', el).addEventListener('click', arm);
       $('[data-act="practice"]', el).addEventListener('click', practice);
@@ -121,10 +124,11 @@ function renderLive(root, ctx, onSaved) {
     }
     if (phase === 'listening') {
       el.innerHTML = `
-        <div class="panel stack" style="text-align:center">
-          <div class="status-big" id="lst">Hold still · getting ready</div>
+        <div class="panel stack mic-run" style="text-align:center">
+          <div class="count num" id="cnt" aria-live="assertive"></div>
+          <div class="status-big" id="lst">Stay quiet</div>
           <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
-          <div class="muted small" id="lst-sub">Stay quiet for a second.</div>
+          <div class="muted small" id="lst-sub">Measuring the room. Hold the phone still near the camera.</div>
         </div>
         <button class="btn block" data-act="stop">${icon('x')} Stop</button>`;
       $('[data-act="stop"]', el).addEventListener('click', () => { stopListening(); errorMsg = ''; stage(); });
@@ -132,19 +136,7 @@ function renderLive(root, ctx, onSaved) {
         const lvl = $('#lvl');
         if (lvl) lvl.style.width = `${Math.min(100, Math.sqrt(pk) * 140)}%`;
       };
-      // the rig ignores the first second (it needs that much buffer), so only say "fire" after it
-      timers.push(setTimeout(() => {
-        const st = $('#lst'); const sub = $('#lst-sub');
-        if (st) { st.textContent = `● Fire the shutter now · ${state.speed}`; st.classList.add('live', 'pulse'); }
-        if (sub) sub.textContent = 'Listening for one firing.';
-      }, 1100));
-      timers.push(setTimeout(() => {
-        if (phase !== 'listening') return;
-        stopListening();
-        errorMsg = "Didn't hear a firing within 30 seconds, so the microphone was turned off. Cock the shutter and try again.";
-        stage();
-      }, 30000));
-      listen();
+      runSequence();
       return;
     }
     if (phase === 'result' && result) {
@@ -199,18 +191,49 @@ function renderLive(root, ctx, onSaved) {
   }
 
   function stopListening() {
+    runId++;
     clearTimers();
     rig.onLevel = null;
     rig.disarm();
     if (phase === 'listening' || phase === 'arming') phase = 'idle';
   }
 
-  async function listen() {
+  // Quiet baseline, then 3-2-1, then GO. Only after GO does a sound count as the shutter, and
+  // the recording keeps running through the exposure and a second of quiet before it stops.
+  const wait = (ms) => new Promise((r) => timers.push(setTimeout(r, ms)));
+  const say = (count, main, sub, cls = '') => {
+    const c = $('#cnt'); const st = $('#lst'); const sb = $('#lst-sub');
+    if (c) c.textContent = count;
+    if (st) { st.textContent = main; st.className = `status-big ${cls}`; }
+    if (sb) sb.textContent = sub;
+  };
+  async function runSequence() {
+    const run = ++runId;
+    const room = await rig.measureBaseline(1000);
+    if (run !== runId || phase !== 'listening') return;
+    const noisy = room.floor > 0.06;
+    for (const n of [3, 2, 1]) {
+      say(String(n), 'Get ready', noisy ? 'The room is noisy. Results may be rough.' : `Finger on the shutter release · ${state.speed}`);
+      if (navigator.vibrate) navigator.vibrate(15);
+      await wait(800);
+      if (run !== runId || phase !== 'listening') return;
+    }
+    say('GO', 'Fire the shutter now', 'Then keep still until it says done.', 'live pulse');
+    if (navigator.vibrate) navigator.vibrate(40);
+    timers.push(setTimeout(() => {
+      if (run !== runId || phase !== 'listening') return;
+      stopListening();
+      errorMsg = "Didn't hear the shutter within 20 seconds after GO, so the microphone was turned off. Cock the shutter and try again.";
+      stage();
+    }, 20000));
+    listen(run);
+  }
+
+  async function listen(run) {
     const snap = await rig.listen(expectedS(), () => {
-      const st = $('#lst'); const sub = $('#lst-sub');
-      if (st) { st.textContent = 'Heard it · analysing'; st.classList.remove('pulse'); }
-      if (sub) sub.textContent = '';
+      say('', 'Heard it · keep still', 'Recording a moment of quiet after the shutter.');
     });
+    if (run !== runId) return;
     if (!snap || !alive || phase !== 'listening') return;
     clearTimers();
     rig.onLevel = null;
