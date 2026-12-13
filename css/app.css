@@ -434,6 +434,9 @@ details.specs summary svg { width: 24px; height: 24px; stroke: var(--ink-2); fil
    shift, so the tab bar and dock stay pinned and the header is never under the status-bar blur. */
 html, body { overflow: hidden; }
 #app { position: fixed; inset: 0; min-height: 0; }
+/* See fitScreen() in app.js: only set on iOS Home Screen apps whose window comes up short. */
+html, body { height: var(--app-h, 100%); }
+#app { height: var(--app-h, auto); }
 .topbar { position: relative; flex: none; background: var(--bg); }
 main.view {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;

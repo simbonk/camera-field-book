@@ -18,6 +18,28 @@ const setPref = (k, v) => { try { localStorage.setItem(`fb.${k}`, v); } catch {}
 const ui = { garageFilter: null, garageView: pref('view', 'grid'), garageSort: pref('sort', 'shelf'), setup: null };
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+// iOS 26 Home Screen apps can report a window shorter than the screen (as if Safari's toolbar
+// were still there), leaving a band under the bottom buttons. There, size the app to the screen.
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function fitScreen() {
+  const root = document.documentElement;
+  if (!isIOS || !isStandalone()) return;
+  const portrait = window.matchMedia('(orientation: portrait)').matches;
+  const full = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  if (window.innerHeight < full - 1 && window.innerHeight > full - 160) root.style.setProperty('--app-h', `${full}px`);
+  else root.style.removeProperty('--app-h');
+}
+fitScreen();
+window.addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
+const screenInfo = () => {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.append(probe);
+  const cs = getComputedStyle(probe); const t = parseFloat(cs.paddingTop); const bt = parseFloat(cs.paddingBottom);
+  probe.parentNode.removeChild(probe);
+  return `Screen ${screen.width}×${screen.height} · window ${window.innerWidth}×${window.innerHeight} · safe ${t}/${bt} · ${isStandalone() ? 'app' : 'browser'}${document.documentElement.style.getPropertyValue('--app-h') ? ' · fitted' : ''}`;
+};
+
 // ---------- Router ----------
 function parse() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -449,6 +471,7 @@ function help(query) {
     ${sec('issues', 'Report an issue', `
       <p style="margin:0">Found a bug or have an idea? Open an issue on GitHub. Say which phone you use and what you tapped.</p>
       <a class="btn block" href="https://github.com/simbonk/camera-field-book/issues" target="_blank" rel="noopener">Report an issue on GitHub</a>
+      <p class="muted small num" style="margin:0">${screenInfo()}</p>
     `, s0 === 'issues')}
   </main>`;
   if (s0) $(`#${CSS.escape(s0)}`, app)?.scrollIntoView();
