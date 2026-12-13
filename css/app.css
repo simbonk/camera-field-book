@@ -806,3 +806,6 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 /* Inline drawings of the browser's own buttons in install steps */
 .ico-inline { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.2em; margin: -2px 1px; padding: 1px 2px; box-sizing: content-box; border: 1px solid var(--line-2); border-radius: 6px; background: var(--panel-2); fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .ico-inline circle { fill: var(--ink); stroke: none; }
+
+/* Owned cameras: a failed test shows as done, in grey */
+.tdot.done i { background: var(--ink-3); border-color: var(--ink-3); }

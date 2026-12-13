@@ -113,7 +113,7 @@ function scoreBar(prog, fails) {
 function testDots(s) {
   const dot = (kind, sum, l) => {
     const v = verdictOf(s, kind) || (sum ? sum.suggest : null);
-    const c = v === 'pass' ? 'ok' : v === 'fail' ? 'bad' : v === 'na' ? 'na' : '';
+    const c = v === 'pass' ? 'ok' : v === 'fail' ? (s.outcome === 'purchased' ? 'done' : 'bad') : v === 'na' ? 'na' : '';
     return `<span class="tdot ${c}" title="${l}: ${v || 'not run'}">${l}<i></i></span>`;
   };
   return `<span class="dots">${dot('shutter', shutterSummary(s), 'S')}${dot('meter', meterSummary(s), 'M')}</span>`;
@@ -140,7 +140,8 @@ function garage() {
   const info = (s) => {
     const p = store.profileFor(s);
     const prog = p ? checklistProgress(s, p) : null;
-    const fails = prog ? prog.fail : 0;
+    // Owned cameras don't keep flagging failures: their score and bar stay grey.
+    const fails = prog && s.outcome !== 'purchased' ? prog.fail : 0;
     return { s, p, prog, fails, name: p ? p.name : s.cameraModelId, pct: prog && prog.total ? prog.done / prog.total : 0 };
   };
   const rank = { top: 0, middle: 1, bottom: 2 };
