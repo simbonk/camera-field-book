@@ -15,7 +15,7 @@ const app = $('#app');
 let cleanup = null;
 const pref = (k, d) => { try { return localStorage.getItem(`fb.${k}`) || d; } catch { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(`fb.${k}`, v); } catch {} };
-const ui = { garageFilter: null, garageView: pref('view', 'grid'), garageSort: pref('sort', 'shelf'), setup: null };
+const ui = { garageFilter: null, garageView: pref('view', 'grid'), garageSort: pref('sort', 'name'), setup: null };
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // iOS 26 Home Screen apps can report a window shorter than the screen (as if Safari's toolbar
@@ -123,7 +123,7 @@ const TOOL_NAMES = { ev: 'EV reference', meter: 'Light meter test' };
 const OUTCOMES = [['purchased', 'Owned'], ['in_progress', 'Considering'], ['passed', 'Skipped']];
 const FILTERS = [['owned', 'Owned'], ['considering', 'Considering'], ['skipped', 'Skipped'], ['all', 'All']];
 const SHELVES = [['top', 'Top shelf'], ['middle', 'Middle shelf'], ['bottom', 'Bottom shelf']];
-const SORTS = [['shelf', 'Shelf'], ['film', 'Loaded film'], ['newest', 'Newest first'], ['name', 'Name A–Z']];
+const SORTS = [['name', 'Name A–Z'], ['shelf', 'Shelf'], ['film', 'Loaded film'], ['newest', 'Newest first']];
 const filmOf = (s) => (s.outcome === 'purchased' && s.loadedFilm ? s.loadedFilm.trim() : '');
 // Viewfinder-style segmented bar: lit segments for checks done; red when anything failed.
 function scoreBar(prog, fails) {
@@ -174,7 +174,7 @@ function garage() {
     shelf: (a, b) => ((rank[a.s.shelf] ?? 3) - (rank[b.s.shelf] ?? 3)) || byNewest(a, b),
     film: (a, b) => (!filmOf(a.s) - !filmOf(b.s)) || filmOf(a.s).localeCompare(filmOf(b.s)) || byNewest(a, b),
   };
-  const sort = sorters[ui.garageSort] ? ui.garageSort : 'shelf';
+  const sort = sorters[ui.garageSort] ? ui.garageSort : 'name';
   const list = all.filter((s) => inFilter(s, f)).map(info).sort(sorters[sort]);
   const grid = ui.garageView !== 'list';
 
@@ -428,7 +428,7 @@ function help(query) {
         <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes. For cameras you own, <b>Load film</b> and <b>Unload</b> keep a roll log with stock, ISO, push or pull, dates, shots and lab status.</li>
         <li><b>Seller report</b> on Overview writes the inspection up as plain text with headings. Edit out anything you don't want, then Copy or Share it. Prices are left off unless you switch them on.</li>
       </ol>
-      <p style="margin:0">On Home, switch between the contact sheet and the list with the button under the filters, and use the sort button beside it to order by shelf, loaded film, newest or name. The bar under each camera shows how far through its checklist you are, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
+      <p style="margin:0">On Home, switch between the contact sheet and the list with the button under the filters, and use the sort button beside it to order by name, shelf, loaded film or newest. The bar under each camera shows how far through its checklist you are, and its end turns red if anything failed; the S and M dots show the shutter and meter results.</p>
       <p style="margin:0">Passed and N/A items fold away so you can see what's left. Tap a folded item to open it again. Red means failed, amber means take care, green means passed.</p>
     `, s0 === 'start' || (!s0 && !store.getSessions().length))}
 
