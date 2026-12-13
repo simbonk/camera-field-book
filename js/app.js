@@ -214,10 +214,10 @@ function garage() {
     ${list.length ? body : `
         <div class="empty">
           ${iconFor(store.getProfile('nikon-f3'), 'black')}
-          <p>${!all.length ? 'No cameras yet. Start an inspection when you are standing in front of one.' : { owned: 'No cameras you own yet.', considering: "No cameras you're considering right now.", skipped: 'No skipped cameras.' }[f] || 'Nothing here yet.'}</p>
+          <p>${!all.length ? 'No cameras yet. Tap Add camera to inspect one in front of you, or to log one you own.' : { owned: 'No cameras you own yet.', considering: "No cameras you're considering right now.", skipped: 'No skipped cameras.' }[f] || 'Nothing here yet.'}</p>
         </div>`}
   </main>
-  <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} New inspection</a></div>`;
+  <div class="dock"><a class="btn primary block" href="#/new">${icon('plus')} Add camera</a></div>`;
 
   $$('[data-filter]', app).forEach((b) => b.addEventListener('click', () => { ui.garageFilter = b.dataset.filter; garage(); }));
   const sortBtn = $('[data-act="sort"]', app); const sortMenu = $('.sort-menu', app);
@@ -345,7 +345,7 @@ function quick(tab, query) {
     open: query.get('open'), mode: query.get('mode'),
   };
   if (tab === 'shutter') {
-    view.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">Quick test: results aren\'t saved. Start an inspection to keep them.</div>');
+    view.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">Quick test: results aren\'t saved. Add the camera to keep them.</div>');
     const host = document.createElement('div'); view.append(host);
     cleanup = renderShutter(host, ctx);
   } else cleanup = renderTools(view, ctx);
@@ -400,8 +400,8 @@ function help(query) {
     ${isStandalone() ? '' : installSec}
     ${sec('start', 'Inspect a camera', `
       <ol class="steps">
-        <li>Tap <b>New inspection</b>, then pick the camera. Type in the filter box (for example "nikon" or "f3") to narrow the list.</li>
-        <li>Choose the finish and finder, add the serial number and asking price if you have them, then tap <b>Start inspection</b>.</li>
+        <li>Tap <b>Add camera</b>, then pick the model. Type in the filter box (for example "nikon" or "f3") to narrow the list.</li>
+        <li>Choose the finish and finder, add the serial number and asking price if you have them, then tap <b>Add camera</b>.</li>
         <li>Work down the <b>Checklist</b>. Mark each item <b>Pass</b>, <b>Fail</b> or <b>N/A</b> (when it doesn't apply to this camera). Use the pencil to add a note.</li>
         <li>On <b>Overview</b>, set the camera to <b>Owned</b>, <b>Considering</b> or <b>Skipped</b>, give it a <b>Top</b>, <b>Middle</b> or <b>Bottom shelf</b> rating, and keep the price, serial, where you found it and your notes. For cameras you own, <b>Load film</b> and <b>Unload</b> keep a roll log with stock, ISO, push or pull, dates, shots and lab status.</li>
         <li><b>Seller report</b> on Overview writes the inspection up as plain text with headings. Edit out anything you don't want, then Copy or Share it. Prices are left off unless you switch them on.</li>
@@ -454,12 +454,12 @@ function help(query) {
   if (s0) $(`#${CSS.escape(s0)}`, app)?.scrollIntoView();
 }
 
-// ---------- New inspection, step 1: pick a camera ----------
+// ---------- Add camera, step 1: pick a camera ----------
 function picker() {
   const profiles = [...store.getProfiles()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
   const st = ui.setup;
   app.innerHTML = `
-  ${topbar({ back: '/', kicker: 'New inspection · step 1 of 2', title: 'Choose a camera' })}
+  ${topbar({ back: '/', kicker: 'Add camera · step 1 of 2', title: 'Choose a camera' })}
   <main class="view">
     <label class="search-in"><span class="sr">Filter cameras</span>
       <input class="input" id="pick-q" type="search" placeholder="Filter: Nikon, F3, Instax…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(ui.pickQuery || '')}"></label>
@@ -487,7 +487,7 @@ function picker() {
   apply();
 }
 
-// ---------- New inspection, step 2: set up the chosen body ----------
+// ---------- Add camera, step 2: set up the chosen body ----------
 function setup(modelId) {
   const p = store.getProfile(modelId);
   if (!p) return go('/new');
@@ -526,7 +526,7 @@ function setup(modelId) {
     <label class="field"><span class="label">Where</span>
       <input class="input" data-f="location" value="${esc(st.location)}" placeholder="Estate sale, shop, market…"></label>
   </main>
-  <div class="dock"><button class="btn primary block" data-act="start">Start inspection</button></div>`;
+  <div class="dock"><button class="btn primary block" data-act="start">Add camera</button></div>`;
 
   $$('[data-finish]', app).forEach((b) => b.addEventListener('click', () => {
     st.finish = b.dataset.finish;
