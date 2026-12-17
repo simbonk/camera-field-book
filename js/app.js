@@ -3,6 +3,7 @@ import { iconFor, sortQuirks } from './cameras.js';
 import { esc, $, $$, icon, toast, fmtDate, money, battLine, copyText } from './ui.js';
 import { grade, formatSpeed, formatStops } from './analysis.js';
 import { renderChecklist, checklistProgress } from './views/checklist.js';
+import { applies } from './checklist.js';
 import { renderShutter } from './views/shutter.js';
 import { renderTools } from './views/tools.js';
 import { renderImporter } from './views/importer.js';
@@ -134,7 +135,9 @@ function scoreBar(prog, fails) {
 }
 // Two tiny dots: shutter and meter. Filled green = pass, red = fail, hollow = not run, dash = N/A.
 function testDots(s) {
+  const p = store.profileFor(s);
   const dot = (kind, sum, l) => {
+    if (!applies(p, TEST_IDS[kind])) return '';
     const v = verdictOf(s, kind) || (sum ? sum.suggest : null);
     const c = v === 'pass' ? 'ok' : v === 'fail' ? (s.outcome === 'purchased' ? 'done' : 'bad') : v === 'na' ? 'na' : '';
     return `<span class="tdot ${c}" title="${l}: ${v || 'not run'}">${l}<i></i></span>`;
@@ -459,7 +462,7 @@ function help(query) {
 
     ${sec('cameras', 'Add or edit a camera', `
       <p style="margin:0">If your camera isn't listed, tap <b>Add / custom camera</b> at the end of the list. Copy the prompt into ChatGPT, Gemini or Claude, paste its reply back, and check the preview before saving. The AI researches the camera's common faults and draws an icon of it. If the drawing looks wrong, ask the AI to redo just the drawing.</p>
-      <p style="margin:0">To change a camera's faults or icon, pick it and tap <b>Edit</b>. Built-in cameras can be reset to their defaults. A camera you added can be deleted from the bottom of its Edit page. Inspections you already did of it keep their checklist.</p>
+      <p style="margin:0">To change a camera's faults or icon, or untick standard checks it can't have (like the lens mount on a fixed-lens camera), pick it and tap <b>Edit</b>. Cameras added from an AI reply come with those already chosen. Built-in cameras can be reset to their defaults. A camera you added can be deleted from the bottom of its Edit page. Inspections you already did of it keep their checklist.</p>
     `, s0 === 'cameras')}
 
     ${isStandalone() ? installSec : ''}
@@ -686,10 +689,10 @@ function overview(view, s, p) {
       <section class="ov-sec">
         <h2 class="ov-h">Tests</h2>
         <div class="ov-list">
-          <a class="test-row" href="${base}/test/shutter?back=overview">
-            ${icon('shutter')}<div class="grow"><b>Shutter test</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>
-          <a class="test-row" href="${base}/test/meter?back=overview">
-            ${icon('meter')}<div class="grow"><b>Light meter test</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>
+          ${applies(p, TEST_IDS.shutter) ? `<a class="test-row" href="${base}/test/shutter?back=overview">
+            ${icon('shutter')}<div class="grow"><b>Shutter test</b><div class="muted small">${sh ? esc(sh.text) : 'Time 1s to 1/30s by sound'}</div></div>${verdict('shutter', sh)}<span class="go">›</span></a>` : ''}
+          ${applies(p, TEST_IDS.meter) ? `<a class="test-row" href="${base}/test/meter?back=overview">
+            ${icon('meter')}<div class="grow"><b>Light meter test</b><div class="muted small">${me ? esc(me.text) : 'Compare the camera with a photo reading'}</div></div>${verdict('meter', me)}<span class="go">›</span></a>` : ''}
           <a class="test-row" href="${base}/checklist">
             ${icon('list')}<div class="grow"><b>Checklist</b><div class="muted small">${prog.done} of ${prog.total} checked${prog.fail ? ` · ${prog.fail} failed` : ''}</div></div><span class="go">›</span></a>
         </div>

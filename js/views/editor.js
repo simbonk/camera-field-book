@@ -2,6 +2,7 @@
 // Saving a built-in creates a non-destructive override that "Reset to default" removes.
 import * as store from '../store.js';
 import { sanitizeSVG } from '../icons.js';
+import { UNIVERSAL, TEST_CHECKS, STANDARD_IDS } from '../checklist.js';
 import { esc, $, $$, icon, toast } from '../ui.js';
 
 const FREQS = ['common', 'moderate', 'rare'];
@@ -19,6 +20,7 @@ export function renderEditor(app, { id, back }) {
     maxShutterSpeed: base.maxShutterSpeed || '', batterySpec: base.batterySpec || '',
     shutterNote: base.shutterNote || '', variants: base.variants || [],
     availableFinishes: base.availableFinishes, svg: base.svg || {}, quirks: base.quirks || [],
+    skipChecks: base.skipChecks || [],
   }));
   const iconDraft = {};
   let dirty = false;
@@ -97,6 +99,14 @@ export function renderEditor(app, { id, back }) {
       <p class="small muted" style="margin:-4px 0 0">The checklist puts common problems first; within each group it keeps your order.</p>
       <div class="stack" id="quirks">${p.quirks.map(quirkHTML).join('')}</div>
       <button class="btn block" data-act="add">${icon('plus')} Add quirk</button>
+      <details class="section skip-checks">
+        <summary class="label">Standard checks · ${STANDARD_IDS.length - p.skipChecks.length} of ${STANDARD_IDS.length} apply</summary>
+        <p class="small muted" style="margin:8px 0 6px">Untick any check this camera can't have, like the lens mount on a fixed-lens camera. It's hidden from the checklist, the score and the seller report.</p>
+        ${[{ group: 'Tests', items: TEST_CHECKS }, ...UNIVERSAL].map((g) => `
+          <div class="label" style="margin-top:12px">${esc(g.group)}</div>
+          ${g.items.map(([cid, title]) => `<label class="skip-row"><input type="checkbox" data-skip="${cid}" ${p.skipChecks.includes(cid) ? '' : 'checked'}><span>${esc(title)}</span></label>`).join('')}`).join('')}
+      </details>
+
       ${base.custom ? `<div class="section"><span class="label">Remove</span></div>
       <p class="small muted" style="margin:-4px 0 0">Takes ${esc(base.name)} off the camera list. ${(() => { const n = store.sessionsUsing(base.id); return n ? `${n > 1 ? `Your ${n} inspections of it keep their` : 'Your inspection of it keeps its'} checklist, without the drawing.` : ''; })()}</p>
       <button class="btn block danger-soft" data-act="remove">${icon('trash')} Delete this camera type</button>` : ''}
@@ -162,6 +172,14 @@ export function renderEditor(app, { id, back }) {
       toast('Camera type deleted');
       location.hash = '#/new';
     });
+    $$('[data-skip]', app).forEach((el) => el.addEventListener('change', () => {
+      const set = new Set(p.skipChecks);
+      if (el.checked) set.delete(el.dataset.skip); else set.add(el.dataset.skip);
+      p.skipChecks = STANDARD_IDS.filter((x) => set.has(x));
+      const sum = $('.skip-checks summary', app);
+      if (sum) sum.textContent = `Standard checks · ${STANDARD_IDS.length - p.skipChecks.length} of ${STANDARD_IDS.length} apply`;
+      dirty = true;
+    }));
     $('[data-act="save"]', app).addEventListener('click', save);
   };
 

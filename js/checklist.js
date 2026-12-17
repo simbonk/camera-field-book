@@ -48,3 +48,20 @@ export const UNIVERSAL = [
 ];
 
 export const UNIVERSAL_COUNT = UNIVERSAL.reduce((n, g) => n + g.items.length, 0);
+
+// The two headline tests, in the same shape as the checks, so a camera can mark them as not
+// applicable too (an instant camera with automatic exposure has no meter to compare).
+export const TEST_CHECKS = [
+  ['test_shutter', 'Shutter test', 'The app times each shutter speed by sound or slow-mo video and checks for capping.'],
+  ['test_meter', 'Light meter test', "The app compares the camera's meter with a reading from a phone photo."],
+];
+export const STANDARD_IDS = [...TEST_CHECKS.map((t) => t[0]), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
+
+// Checks a camera type says don't apply to it (profile.skipChecks: ids from STANDARD_IDS).
+export const skipSet = (p) => new Set(((p && p.skipChecks) || []).filter((id) => STANDARD_IDS.includes(id)));
+export const applies = (p, id) => !skipSet(p).has(id);
+// UNIVERSAL without the skipped checks, and without groups left empty.
+export function universalFor(p) {
+  const skip = skipSet(p);
+  return UNIVERSAL.map((g) => ({ ...g, items: g.items.filter((i) => !skip.has(i[0])) })).filter((g) => g.items.length);
+}

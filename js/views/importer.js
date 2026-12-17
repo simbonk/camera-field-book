@@ -4,13 +4,13 @@ import { sanitizeSVG } from '../icons.js';
 import { ICON_SET } from '../camera-icons.js';
 import { profileToJSON, sortQuirks } from '../cameras.js';
 import { esc, $, icon, toast, copyText } from '../ui.js';
-import { UNIVERSAL } from '../checklist.js';
+import { UNIVERSAL, TEST_CHECKS, STANDARD_IDS } from '../checklist.js';
 
-// The checks every camera already gets, listed in the prompt so the AI doesn't repeat them.
+// Every standard check with its id and what the buyer does, so the AI can avoid repeating them
+// and say which ones make no sense for this camera.
 const STANDARD_CHECKS = () => [
-  'Shutter test: the app times each shutter speed by sound or slow-mo video and checks for capping',
-  'Light meter test: the app compares the camera\'s meter with a reading from a phone photo',
-  ...UNIVERSAL.flatMap((g) => g.items.map(([, title]) => `${g.group}: ${title}`)),
+  ...TEST_CHECKS.map(([id, title, how]) => `${id}: Tests / ${title}. ${how}`),
+  ...UNIVERSAL.flatMap((g) => g.items.map(([id, title, how]) => `${id}: ${g.group} / ${title}. ${how}`)),
 ].map((t) => `- ${t}`).join('\n');
 
 // One built-in icon, without xmlns, shown to the AI as the house-style reference.
@@ -39,6 +39,7 @@ Schema:
   "batterySpec": "short, under 50 characters, e.g. 2x SR44 / LR44 (meter only)",
   "variants": ["optional finder or model variants"],
   "drawingNotes": "One or two sentences on the real front view you are drawing",
+  "skipChecks": ["ids of standard checks that cannot apply to this camera, e.g. universal_mount for a fixed lens"],
   "svg": {
     "viewBox": "0 0 120 80",
     "silverBlack": "<svg viewBox='0 0 120 80'>...</svg>",
@@ -76,8 +77,11 @@ Include one SVG string per finish listed in availableFinishes, using single quot
 
 For quirks, research real-world repair and buyer issues for ${n} and sort them from most common to rarest using "frequency": "common" | "moderate" | "rare" and "severity": "high" | "medium" | "low". Each quirk must include a concrete, physical howToTest instruction a buyer can perform in 30 seconds without film. Give 4 to 8 quirks.
 
-The app already runs these standard checks on every camera. Do NOT add quirks that repeat them. Only add a quirk on the same topic when this model has its own specific failure there (for example a known electronic shutter fault, or a meter that dies in a particular way), and then name that model-specific fault and give its specific test:
-${STANDARD_CHECKS()}`;
+The app runs these standard checks on every camera (id: group / check. what the buyer does):
+${STANDARD_CHECKS()}
+
+1. Do NOT add quirks that repeat them. Only add a quirk on the same topic when this model has its own specific failure there (for example a known electronic shutter fault, or a meter that dies in a particular way), and then name that model-specific fault and give its specific test.
+2. In "skipChecks", list the id of every standard check that cannot be done on, or makes no sense for, the ${n}, so the app hides it. Go by what the camera physically has. Examples: a fixed-lens camera has no bayonet mount or aperture coupling to check; a rangefinder, compact or instant camera has no mirror, mirror foam, prism or focusing screen; a camera with automatic exposure and no settable shutter speeds cannot have its speeds timed or its meter compared; a camera with no self-timer, no film door seals, no frame counter or no rewind crank skips those. Leave a check in if the camera has the part, even in a different form. Use [] if every check applies. Only use ids from the list above.`;
 }
 
 const ENUMS = {
@@ -193,6 +197,11 @@ export function validateProfile(text, { forceId } = {}) {
     };
   });
   p.quirks = sortQuirks(p.quirks);
+
+  const skipIn = Array.isArray(data.skipChecks) ? data.skipChecks.map((x) => String(x).trim()) : [];
+  const unknown = skipIn.filter((x) => !STANDARD_IDS.includes(x));
+  if (unknown.length) warnings.push(`skipChecks: ignored ${unknown.length} unknown id${unknown.length === 1 ? '' : 's'} (${unknown.slice(0, 3).join(', ')}).`);
+  p.skipChecks = [...new Set(skipIn.filter((x) => STANDARD_IDS.includes(x)))];
   return { profile: p, errors, warnings };
 }
 
@@ -270,6 +279,7 @@ export function renderImporter(app, { fromId, back }) {
   render();
 }
 
+const CHECK_TITLE = Object.fromEntries([...TEST_CHECKS, ...UNIVERSAL.flatMap((g) => g.items)].map(([id, title]) => [id, title]));
 function previewHTML(r) {
   if (!r.profile) {
     return `<div class="panel" id="preview"><span class="label">Problems</span><ul class="errors">${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
@@ -287,6 +297,7 @@ function previewHTML(r) {
     ${['common', 'moderate', 'rare'].map((f) => tier(f).length ? `
       <div><span class="freq ${f}">${f} (${tier(f).length})</span>
       ${tier(f).map((q) => `<div class="small" style="margin-top:6px"><b>${esc(q.title)}</b> <span class="muted">· ${esc(q.severity)}</span><div class="muted">${esc(q.howToTest)}</div></div>`).join('')}</div>` : '').join('')}
+    ${p.skipChecks.length ? `<div class="small"><span class="label">Hidden checks (${p.skipChecks.length})</span><div class="muted" style="margin-top:6px">${esc(p.skipChecks.map((id) => CHECK_TITLE[id] || id).join(' · '))}</div></div>` : ''}
     ${r.warnings.length ? `<ul class="errors" style="color:#ffd07a">${r.warnings.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
     ${r.errors.length ? `<span class="label" style="color:#ff8a95">Fix before saving</span><ul class="errors">${r.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : '<div class="badge ok">Valid</div>'}
   </div>`;

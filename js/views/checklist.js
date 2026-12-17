@@ -1,5 +1,5 @@
 import { sortQuirks } from '../cameras.js';
-import { UNIVERSAL, UNIVERSAL_COUNT } from '../checklist.js';
+import { universalFor, applies, skipSet } from '../checklist.js';
 import { esc, $, $$, icon } from '../ui.js';
 import { shutterSummary, meterSummary, TEST_IDS } from '../tests.js';
 import { lightTable, loupe } from './tools.js';
@@ -7,10 +7,10 @@ import { lightTable, loupe } from './tools.js';
 // Counts only the items this camera's checklist shows now, so old answers for quirks that
 // were since edited away don't inflate the numbers.
 export function checklistProgress(s, p) {
-  const ids = [TEST_IDS.shutter, TEST_IDS.meter, ...(p.quirks || []).map((q) => q.id), ...UNIVERSAL.flatMap((g) => g.items.map((i) => i[0]))];
+  const ids = [...[TEST_IDS.shutter, TEST_IDS.meter].filter((id) => applies(p, id)), ...(p.quirks || []).map((q) => q.id), ...universalFor(p).flatMap((g) => g.items.map((i) => i[0]))];
   const st = (id) => s.checklist?.[id]?.status;
   const done = ids.filter((id) => ['pass', 'fail', 'na'].includes(st(id))).length;
-  return { done, total: 2 + (p.quirks || []).length + UNIVERSAL_COUNT, pass: ids.filter((id) => st(id) === 'pass').length, fail: ids.filter((id) => st(id) === 'fail').length };
+  return { done, total: ids.length, pass: ids.filter((id) => st(id) === 'pass').length, fail: ids.filter((id) => st(id) === 'fail').length };
 }
 
 const FREQ_LABEL = { common: 'Common', moderate: 'Moderate', rare: 'Rare' };
@@ -64,13 +64,17 @@ export function renderChecklist(root, ctx, onChange) {
 
   const render = () => {
     const tested = (s.shutterTests || []).length;
+    const tests = [
+      applies(p, TEST_IDS.shutter) && { id: TEST_IDS.shutter, title: 'Shutter test', how: 'Time 1s to 1/30s by sound in a quiet room, or film it in slow-mo.', test: true, sum: shutterSummary(s)?.text, run: `${base}/test/shutter?back=checklist` },
+      applies(p, TEST_IDS.meter) && { id: TEST_IDS.meter, title: 'Light meter test', how: "Upload a photo of the scene and compare the shutter speed the camera's meter asks for.", test: true, sum: meterSummary(s)?.text, run: `${base}/test/meter?back=checklist` },
+    ].filter(Boolean);
+    const skipped = skipSet(p).size;
     root.innerHTML = `
-    <span class="label ink">Tests</span>
+    ${tests.length ? `<span class="label ink">Tests</span>
     <div style="margin-top:10px">
-      ${item({ id: TEST_IDS.shutter, title: '1 · Shutter test', how: 'Time 1s to 1/30s by sound in a quiet room, or film it in slow-mo.', test: true, sum: shutterSummary(s)?.text, run: `${base}/test/shutter?back=checklist` })}
-      ${item({ id: TEST_IDS.meter, title: '2 · Light meter test', how: "Upload a photo of the scene and compare the shutter speed the camera's meter asks for.", test: true, sum: meterSummary(s)?.text, run: `${base}/test/meter?back=checklist` })}
+      ${tests.map((t, i) => item({ ...t, title: tests.length > 1 ? `${i + 1} · ${t.title}` : t.title })).join('')}
     </div>
-    <div class="section"></div>
+    <div class="section"></div>` : ''}
     ${quirks.length ? `
     <div class="row" style="justify-content:space-between;align-items:baseline">
       <span class="label ink">Known issues · ${esc(p.name)}</span>
@@ -81,11 +85,12 @@ export function renderChecklist(root, ctx, onChange) {
       <button class="toggle-rare" data-act="rare" aria-expanded="${showRare}">${showRare ? 'Hide' : 'Show'} rare / edge-case quirks (${rare.length})</button>
       <div class="${showRare ? '' : 'hidden'}" style="margin-top:8px">${rare.map(qItem).join('')}</div>` : ''}
     ` : ''}
-    ${UNIVERSAL.map((g) => `
+    ${universalFor(p).map((g) => `
       <div class="section">
         <span class="label ink">${esc(g.group)}</span>
         ${g.items.map(([id, title, how, kind]) => item({ id, title, how, warn: kind === 'warn' })).join('')}
-      </div>`).join('')}`;
+      </div>`).join('')}
+    ${skipped ? `<p class="muted small" style="margin:18px 0 0">${skipped} standard check${skipped === 1 ? " doesn't" : "s don't"} apply to the ${esc(p.name)} and ${skipped === 1 ? 'is' : 'are'} hidden. Change this under Edit camera.</p>` : ''}`;
 
     $('[data-act="rare"]', root)?.addEventListener('click', () => { showRare = !showRare; render(); });
     $$('.check', root).forEach(bind);

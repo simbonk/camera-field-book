@@ -816,3 +816,11 @@ main.view { -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; o
 /* Mic test countdown */
 .mic-run .count { font-size: 64px; line-height: 1; font-weight: 300; letter-spacing: .02em; min-height: 64px; color: var(--ink); }
 .mic-run .status-big.live { color: var(--red); }
+
+/* Edit camera: standard checks that apply */
+.skip-checks summary { cursor: pointer; list-style: none; padding: 4px 0; }
+.skip-checks summary::-webkit-details-marker { display: none; }
+.skip-checks summary::after { content: " ›"; }
+.skip-checks[open] summary::after { content: " ⌄"; }
+.skip-row { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.skip-row input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; }
